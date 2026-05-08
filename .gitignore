@@ -1,1 +1,10 @@
 config.py
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Generated / downloaded data — too large for git
+data/cleaned/
+data/raw/observations/
