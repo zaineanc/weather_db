@@ -2,7 +2,7 @@
 03_download_observations.py — Bulk download ECCC hourly observations.
 
 Source:  MSC Datamart (dd.weather.gc.ca) — one CSV per station per year
-Reads:   data/cleaned/dim_weather_station.csv  (Climate ID + Province)
+Reads:   data/cleaned/stations_to_download.csv  (proximity-matched stations only)
 Saves:   ~/Downloads/weather_db/observations/{climate_id}/
          climate_hourly_{PROV}_{climate_id}_{year}_P1H.csv
 
@@ -16,13 +16,13 @@ import requests
 import pandas as pd
 from pathlib import Path
 
-# ── Configuration ─────────────────────────────────────────────────────────────
+# Configuration 
 
-STATIONS_CSV = Path("data/cleaned/dim_weather_station.csv")
+STATIONS_CSV = Path("data/cleaned/stations_to_download.csv")
 OUTPUT_DIR   = Path.home() / "Downloads" / "weather_db" / "observations"
 FAILURE_LOG  = OUTPUT_DIR / "download_failures.log"
 
-START_YEAR = 2016
+START_YEAR = 2021
 END_YEAR   = 2026   # inclusive
 
 DELAY_SECONDS   = 0.3
@@ -40,7 +40,7 @@ PROVINCE_MAP = {
     "QUEBEC":         "QC",
 }
 
-# ── Logging ───────────────────────────────────────────────────────────────────
+# Logging 
 
 logging.basicConfig(
     level=logging.INFO,
@@ -49,7 +49,7 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# Helpers 
 
 def _output_path(climate_id: str, prov: str, year: int) -> Path:
     d = OUTPUT_DIR / climate_id
@@ -102,7 +102,7 @@ def download_year(climate_id: str, prov: str, year: int) -> bool:
     return False
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
+# Main 
 
 def main() -> None:
     if not STATIONS_CSV.exists():
