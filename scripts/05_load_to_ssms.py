@@ -20,7 +20,7 @@ from config import CONN_STRING
 DIM_PATH  = Path("data/cleaned/dim_weather_station.csv")
 FACT_PATH = Path("data/cleaned/fact_weather_observations.csv")
 
-# ── Engine ────────────────────────────────────────────────────────────────────
+# Engine 
 
 params = urllib.parse.quote_plus(CONN_STRING)
 engine = create_engine(
@@ -28,7 +28,7 @@ engine = create_engine(
     fast_executemany=True,   # significant speed-up for bulk inserts
 )
 
-# ── Load DIM_WEATHER_STATION ──────────────────────────────────────────────────
+# Load DIM_WEATHER_STATION 
 
 stations = pd.read_csv(DIM_PATH)
 stations.to_sql(
@@ -41,7 +41,7 @@ stations.to_sql(
 )
 print(f"Stations loaded : {len(stations):,}")
 
-# ── Load FACT_WEATHER_OBSERVATIONS ────────────────────────────────────────────
+# Load FACT_WEATHER_OBSERVATIONS
 
 obs = pd.read_csv(FACT_PATH, parse_dates=["OBSERVATION_TIMESTAMP"])
 obs.to_sql(

@@ -38,7 +38,7 @@ DATAMART_URL = (
 )
 PROVINCE_MAP = {"ALBERTA": "AB", "SASKATCHEWAN": "SK"}
 
-# ── Haversine ─────────────────────────────────────────────────────────────────
+# Haversine Formula Calculation
 
 def haversine(lat1, lon1, lat2, lon2) -> float:
     R = 6371.0
@@ -49,7 +49,7 @@ def haversine(lat1, lon1, lat2, lon2) -> float:
     return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-# ── Datamart validation ───────────────────────────────────────────────────────
+# Datamart validation 
 
 _validation_cache: dict = {}
 
@@ -81,7 +81,7 @@ def nearest_valid(well_lat, well_lon, candidates: pd.DataFrame):
             return dist, stn
     return float("inf"), None
 
-# ── Load data ─────────────────────────────────────────────────────────────────
+# Load data 
 
 wells    = pd.read_csv(WELLS_PATH)
 stations = pd.read_csv(STATIONS_PATH)
@@ -95,7 +95,7 @@ print(f"Stations (PARTIAL): {len(partial_stns)}")
 print()
 print("Validating station availability on MSC Datamart (cached per station)...")
 
-# ── Two-pass match with validation ───────────────────────────────────────────
+# Two-pass match with validation 
 
 rows = []
 for _, well in wells.iterrows():
@@ -145,7 +145,7 @@ map_df = pd.DataFrame(rows).sort_values("DISTANCE_KM")
 MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
 map_df.to_csv(MAP_PATH, index=False)
 
-# ── Unique stations needed for download ──────────────────────────────────────
+# Unique stations needed for download
 
 unique = (stations[stations["STATION_ID"].isin(map_df["STATION_ID"])]
           [["STATION_ID", "NUMERIC_STATION_ID", "STATION_NAME", "PROVINCE",
@@ -155,7 +155,7 @@ unique = (stations[stations["STATION_ID"].isin(map_df["STATION_ID"])]
 
 unique.to_csv(DOWNLOAD_PATH, index=False)
 
-# ── Report ────────────────────────────────────────────────────────────────────
+# Report
 
 print()
 print(map_df[["WELL_LOCATION", "STATION_NAME", "DISTANCE_KM", "COVERAGE_TIER"]].to_string(index=False))
