@@ -6,7 +6,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'weather')
     EXEC('CREATE SCHEMA weather');
 GO
 
--- ── DIM_WEATHER_STATION ───────────────────────────────────────────────────────
+-- DIM_WEATHER_STATION 
 
 CREATE TABLE weather.DIM_WEATHER_STATION (
     STATION_ID          VARCHAR(20)  NOT NULL PRIMARY KEY,   -- alphanumeric Climate ID
@@ -23,7 +23,7 @@ CREATE TABLE weather.DIM_WEATHER_STATION (
 );
 GO
 
--- ── FACT_WEATHER_OBSERVATIONS ─────────────────────────────────────────────────
+-- FACT_WEATHER_OBSERVATIONS 
 
 CREATE TABLE weather.FACT_WEATHER_OBSERVATIONS (
     OBS_ID                  INT          NOT NULL IDENTITY(1,1) PRIMARY KEY,
@@ -46,7 +46,7 @@ CREATE TABLE weather.FACT_WEATHER_OBSERVATIONS (
 );
 GO
 
--- ── DIM_STATION_ASSET_MAP ─────────────────────────────────────────────────────
+-- DIM_STATION_ASSET_MAP 
 -- Populated separately by the proximity-matching script.
 -- Maps each cost-centre (CC_NUM) to its nearest weather station.
 

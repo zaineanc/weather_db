@@ -6,7 +6,7 @@ Reads:   data/cleaned/stations_to_download.csv  (proximity-matched stations only
 Saves:   data/raw/observations/{climate_id}/
          climate_hourly_{PROV}_{climate_id}_{year}_P1H.csv
 
-Resumable — skips files that already exist.
+Resumable: skips files that already exist.
 Failed downloads logged to download_failures.log for retry.
 """
 

@@ -5,8 +5,6 @@ formatted UWI to WGS84 lat/lon.
 
 Reads:   dbo.CostCenters (Code PK, UWI in format "100/04-26-068-09W5/00")
 Writes:  data/cleaned/well_locations.csv  (WELL_LOCATION=Code, LATITUDE, LONGITUDE)
-
-Replaces 01a_convert_dls_to_coords.py and 01b_convert_uwi_to_coords.py.
 """
 
 import math
