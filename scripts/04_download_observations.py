@@ -3,7 +3,7 @@
 
 Source:  MSC Datamart (dd.weather.gc.ca) — one CSV per station per year
 Reads:   data/cleaned/stations_to_download.csv  (proximity-matched stations only)
-Saves:   ~/Downloads/weather_db/observations/{climate_id}/
+Saves:   data/raw/observations/{climate_id}/
          climate_hourly_{PROV}_{climate_id}_{year}_P1H.csv
 
 Resumable — skips files that already exist.
@@ -19,7 +19,7 @@ from pathlib import Path
 # Configuration 
 
 STATIONS_CSV = Path("data/cleaned/stations_to_download.csv")
-OUTPUT_DIR   = Path.home() / "Downloads" / "weather_db" / "observations"
+OUTPUT_DIR   = Path("data/raw/observations")
 FAILURE_LOG  = OUTPUT_DIR / "download_failures.log"
 
 START_YEAR = 2021
@@ -62,10 +62,12 @@ def _is_empty(content: bytes) -> bool:
 
 
 def download_year(climate_id: str, prov: str, year: int) -> bool:
+    """Returns True on success/skip, False on failure. Only sleeps if a request was made."""
     out = _output_path(climate_id, prov, year)
     if out.exists():
         log.debug("Skip (exists): %s", out.name)
         return True
+    time.sleep(DELAY_SECONDS)
 
     url = BASE_URL.format(prov=prov, climate_id=climate_id, year=year)
 
@@ -140,8 +142,6 @@ def main() -> None:
 
             if done % 50 == 0:
                 log.info("Progress: %d/%d  failures: %d", done, total, failures)
-
-            time.sleep(DELAY_SECONDS)
 
     log.info("Done. %d/%d succeeded. %d failures → %s",
              total - failures, total, failures, FAILURE_LOG)

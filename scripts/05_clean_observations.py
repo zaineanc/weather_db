@@ -1,7 +1,7 @@
 """
 04_clean_observations.py — Clean and standardise raw hourly observation CSVs.
 
-Reads from:  ~/Downloads/weather_db/observations/**/*.csv
+Reads from:  data/raw/observations/**/*.csv
              (files named climate_hourly_{PROV}_{CLIMATE_ID}_{YEAR}_P1H.csv)
 Writes to:   data/cleaned/fact_weather_observations.csv
 
@@ -13,7 +13,7 @@ import logging
 import pandas as pd
 from pathlib import Path
 
-OBS_DIR     = Path.home() / "Downloads" / "weather_db" / "observations"
+OBS_DIR     = Path("data/raw/observations")
 OUTPUT_PATH = Path("data/cleaned/fact_weather_observations.csv")
 
 OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
