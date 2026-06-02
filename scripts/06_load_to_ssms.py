@@ -32,7 +32,7 @@ engine = create_engine(
 
 # Load DIM_WEATHER_STATION 
 
-stations = pd.read_csv(DIM_PATH)
+stations = pd.read_csv(DIM_PATH).drop(columns=["COVERAGE_TIER"], errors="ignore")
 stations.to_sql(
     name="DIM_WEATHER_STATION",
     con=engine,
@@ -45,7 +45,13 @@ print(f"Stations loaded : {len(stations):,}")
 
 # Load FACT_WEATHER_OBSERVATIONS
 
-obs = pd.read_csv(FACT_PATH, parse_dates=["OBSERVATION_TIMESTAMP"])
+OBS_COLS = [
+    "STATION_ID", "DATE_KEY", "OBSERVATION_HOUR", "OBSERVATION_TIMESTAMP",
+    "TEMPERATURE_C", "RELATIVE_HUMIDITY_PCT", "STATION_PRESSURE_KPA",
+    "WIND_SPEED_KMH", "WIND_DIRECTION_DEG", "DATA_QUALITY_FLAG", "SOURCE",
+]
+obs = pd.read_csv(FACT_PATH, parse_dates=["OBSERVATION_TIMESTAMP"], low_memory=False)
+obs = obs[[c for c in OBS_COLS if c in obs.columns]]
 obs.to_sql(
     name="FACT_WEATHER_OBSERVATIONS",
     con=engine,

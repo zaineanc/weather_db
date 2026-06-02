@@ -1,0 +1,23 @@
+{
+    "sqltools.useNodeRuntime": false,
+    "sqltools.connections": [
+        {
+            "connectionTimeout": 15,
+            "mssqlOptions": {
+                "appName": "SQLTools",
+                "useUTC": true,
+                "encrypt": true,
+                "trustServerCertificate": false
+            },
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "powerbychirality.database.windows.net",
+            "port": 1433,
+            "driver": "MSSQL",
+            "database": "PowerbyChirality",
+            "name": "PowerbyChirality",
+            "username": "servicepower",
+            "password": "P0w3rbyCRI"
+        }
+    ]
+}

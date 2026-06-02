@@ -20,7 +20,7 @@ from config import CONN_STRING
 
 OUTPUT_PATH = Path("data/cleaned/well_locations.csv")
 
-MERIDIANS = {1: 97.4542, 2: 102.0, 3: 106.0, 4: 110.0, 5: 114.0, 6: 118.0}
+MERIDIANS = {1: 97.4542, 2: 102.0, 3: 106.0, 4: 110.0, 5: 114.0, 6: 118.0}  # longtitude of each principal meridian of every province
 
 KM_PER_DEG_LAT = 111.1
 TWP_HEIGHT_KM  = 9.6561  # 6 statute miles

@@ -1,6 +1,6 @@
 -- create_tables.sql
 -- Run in SSMS or via SQLTools before running 05_load_to_ssms.py.
--- Creates the weather schema and both tables.
+-- Creates the weather schema and all three tables.
 
 IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'weather')
     EXEC('CREATE SCHEMA weather');
@@ -12,7 +12,7 @@ CREATE TABLE weather.DIM_WEATHER_STATION (
     STATION_ID          VARCHAR(20)  NOT NULL PRIMARY KEY,   -- alphanumeric Climate ID
     NUMERIC_STATION_ID  INT,                                 -- numeric ID used by download API
     STATION_NAME        VARCHAR(100),
-    PROVINCE            VARCHAR(50),                         -- ALBERTA, BRITISH COLUMBIA, SASKATCHEWAN
+    PROVINCE            VARCHAR(50),                         -- ALBERTA, SASKATCHEWAN
     LATITUDE            FLOAT,
     LONGITUDE           FLOAT,
     ELEVATION_M         FLOAT,
@@ -23,12 +23,12 @@ CREATE TABLE weather.DIM_WEATHER_STATION (
 );
 GO
 
--- FACT_WEATHER_OBSERVATIONS 
+-- FACT_WEATHER_OBSERVATIONS
 
 CREATE TABLE weather.FACT_WEATHER_OBSERVATIONS (
     OBS_ID                  INT          NOT NULL IDENTITY(1,1) PRIMARY KEY,
     STATION_ID              VARCHAR(20)  NOT NULL,
-    DATE_KEY                INT,                   -- YYYYMMDD integer, joins to DIM_DATE
+    DATE_KEY                INT,                   -- YYYYMMDD integer
     OBSERVATION_HOUR        INT,                   -- 0–23
     OBSERVATION_TIMESTAMP   DATETIME,
     TEMPERATURE_C           FLOAT,
@@ -52,7 +52,7 @@ GO
 
 CREATE TABLE weather.DIM_STATION_ASSET_MAP (
     MAP_ID              INT         NOT NULL IDENTITY(1,1) PRIMARY KEY,
-    CC_NUM              VARCHAR(20) NOT NULL,
+    CC_NUM              NVARCHAR(50) NOT NULL,
     STATION_ID          VARCHAR(20) NOT NULL,
     DISTANCE_KM         FLOAT,
     CREATED_AT          DATETIME    NOT NULL DEFAULT GETDATE(),
