@@ -1,9 +1,13 @@
 """
-04_clean_observations.py — Clean and standardise raw hourly observation CSVs.
+05_clean_observations.py - Standardise raw hourly observation CSVs for bronze load.
 
 Reads from:  data/raw/observations/**/*.csv
              (files named climate_hourly_{PROV}_{CLIMATE_ID}_{YEAR}_P1H.csv)
 Writes to:   data/cleaned/fact_weather_observations.csv
+
+All ECCC columns are preserved and renamed. No columns are dropped - column
+selection for the analytics layer is handled by usp_transform_observations in
+SQL Server. Only fully-null measurement rows are removed.
 
 Encoding: latin-1 (ECCC MSC Datamart format).
 """
@@ -25,42 +29,41 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-# Columns to drop — derived metrics, low-coverage, or redundant with timestamp
-DROP_COLS = [
-    "Dew Point Temp (\xb0C)",   # \xb0 = ° in latin-1
-    "Dew Point Temp Flag",
-    "Visibility (km)",
-    "Visibility Flag",
-    "Hmdx",
-    "Hmdx Flag",
-    "Wind Chill",
-    "Wind Chill Flag",
-    "Weather",
-    "Precip. Amount (mm)",
-    "Precip. Amount Flag",
-    "Flag",         # generic row-level flag — superseded by individual flags
-    "Year",
-    "Month",
-    "Day",
-]
-
 RENAME = {
-    "Station Name":    "STATION_NAME",
-    "Climate ID":      "STATION_ID",
-    "Longitude (x)":   "LONGITUDE",
-    "Latitude (y)":    "LATITUDE",
-    "Date/Time (LST)": "OBSERVATION_TIMESTAMP",
-    "Time (LST)":      "OBSERVATION_TIME",
-    "Temp (\xb0C)":             "TEMPERATURE_C",
-    "Rel Hum (%)":              "RELATIVE_HUMIDITY_PCT",
-    "Stn Press (kPa)":          "STATION_PRESSURE_KPA",
-    "Wind Spd (km/h)":          "WIND_SPEED_KMH",
-    "Wind Dir (10s deg)":       "WIND_DIRECTION_DEG",
-    "Temp Flag":                "TEMP_FLAG",
-    "Rel Hum Flag":             "RH_FLAG",
-    "Stn Press Flag":           "PRESSURE_FLAG",
-    "Wind Spd Flag":            "WIND_SPD_FLAG",
-    "Wind Dir Flag":            "WIND_DIR_FLAG",
+    # Identity / location
+    "Station Name":              "STATION_NAME",
+    "Climate ID":                "STATION_ID",
+    "Longitude (x)":             "LONGITUDE",
+    "Latitude (y)":              "LATITUDE",
+    # Timestamp
+    "Date/Time (LST)":           "OBSERVATION_TIMESTAMP",
+    "Time (LST)":                "OBSERVATION_TIME",
+    "Year":                      "YEAR_NUM",
+    "Month":                     "MONTH_NUM",
+    "Day":                       "DAY_NUM",
+    # Core measurements
+    "Temp (\xb0C)":              "TEMPERATURE_C",
+    "Temp Flag":                 "TEMP_FLAG",
+    "Dew Point Temp (\xb0C)":   "DEW_POINT_C",
+    "Dew Point Temp Flag":       "DEW_POINT_FLAG",
+    "Rel Hum (%)":               "RELATIVE_HUMIDITY_PCT",
+    "Rel Hum Flag":              "RH_FLAG",
+    "Wind Dir (10s deg)":        "WIND_DIRECTION_DEG",
+    "Wind Dir Flag":             "WIND_DIR_FLAG",
+    "Wind Spd (km/h)":           "WIND_SPEED_KMH",
+    "Wind Spd Flag":             "WIND_SPD_FLAG",
+    "Visibility (km)":           "VISIBILITY_KM",
+    "Visibility Flag":           "VISIBILITY_FLAG",
+    "Stn Press (kPa)":           "STATION_PRESSURE_KPA",
+    "Stn Press Flag":            "PRESSURE_FLAG",
+    "Hmdx":                      "HUMIDEX",
+    "Hmdx Flag":                 "HUMIDEX_FLAG",
+    "Wind Chill":                "WIND_CHILL",
+    "Wind Chill Flag":           "WIND_CHILL_FLAG",
+    "Weather":                   "WEATHER_CONDITION",
+    "Precip. Amount (mm)":       "PRECIP_MM",
+    "Precip. Amount Flag":       "PRECIP_FLAG",
+    "Flag":                      "ROW_FLAG",
 }
 
 MEASURE_COLS = [
@@ -83,18 +86,15 @@ for f in all_files:
     try:
         df = pd.read_csv(f, encoding="latin-1", low_memory=False)
     except Exception as exc:
-        log.warning("Could not read %s — %s", f.name, exc)
+        log.warning("Could not read %s - %s", f.name, exc)
         skipped += 1
         continue
-
-    # Drop unwanted columns (silently ignore absent ones)
-    df = df.drop(columns=[c for c in DROP_COLS if c in df.columns])
 
     # Rename to schema names
     df = df.rename(columns={k: v for k, v in RENAME.items() if k in df.columns})
 
     if "OBSERVATION_TIMESTAMP" not in df.columns:
-        log.warning("No timestamp column in %s — skipping", f.name)
+        log.warning("No timestamp column in %s - skipping", f.name)
         skipped += 1
         continue
 
@@ -120,7 +120,7 @@ for f in all_files:
     frames.append(df)
 
 if not frames:
-    raise RuntimeError("No valid data frames produced — check raw files.")
+    raise RuntimeError("No valid data frames produced - check raw files.")
 
 result = pd.concat(frames, ignore_index=True)
 result = result.sort_values(["STATION_ID", "OBSERVATION_TIMESTAMP"])

@@ -3,8 +3,8 @@ proximity_match.py
 Matches each well location to its nearest weather station using Haversine distance.
 
 Two-pass matching with Datamart validation:
-  Pass 1 — nearest FULL station (2021-2026) that is confirmed on MSC Datamart
-  Pass 2 — if nearest valid FULL station is beyond FALLBACK_THRESHOLD_KM, also
+  Pass 1 - nearest FULL station (2021-2026) that is confirmed on MSC Datamart
+  Pass 2 - if nearest valid FULL station is beyond FALLBACK_THRESHOLD_KM, also
             consider PARTIAL stations (2021-2024) and use whichever is closer
 
 Each candidate station is validated with a single GET request before being
@@ -137,7 +137,7 @@ for _, well in wells.iterrows():
     })
 
 if not rows:
-    print("ERROR: no valid stations found for any well — check network or Datamart availability.")
+    print("ERROR: no valid stations found for any well - check network or Datamart availability.")
     raise SystemExit(1)
 
 map_df = pd.DataFrame(rows).sort_values("DISTANCE_KM")

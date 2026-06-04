@@ -1,13 +1,15 @@
 """
-03_download_observations.py — Bulk download ECCC hourly observations.
+03_download_observations.py - Bulk download ECCC hourly observations.
 
-Source:  MSC Datamart (dd.weather.gc.ca) — one CSV per station per year
+Source:  MSC Datamart (dd.weather.gc.ca), one CSV per station per year
 Reads:   data/cleaned/stations_to_download.csv  (proximity-matched stations only)
 Saves:   data/raw/observations/{climate_id}/
          climate_hourly_{PROV}_{climate_id}_{year}_P1H.csv
 
 Resumable: skips files that already exist.
 Failed downloads logged to download_failures.log for retry.
+
+First run takes time, subsequent runs are almost instant.
 """
 
 import time
@@ -95,7 +97,7 @@ def download_year(climate_id: str, prov: str, year: int) -> bool:
             log.warning("HTTP %s  station=%s  %d  attempt %d/%d",
                         exc.response.status_code, climate_id, year, attempt, MAX_RETRIES)
         except requests.RequestException as exc:
-            log.warning("Error  station=%s  %d  attempt %d/%d  — %s",
+            log.warning("Error  station=%s  %d  attempt %d/%d  - %s",
                         climate_id, year, attempt, MAX_RETRIES, exc)
 
         if attempt < MAX_RETRIES:
@@ -109,7 +111,7 @@ def download_year(climate_id: str, prov: str, year: int) -> bool:
 def main() -> None:
     if not STATIONS_CSV.exists():
         raise FileNotFoundError(
-            f"{STATIONS_CSV} not found — run 02_clean_stations.py first."
+            f"{STATIONS_CSV} not found - run 02_clean_stations.py first."
         )
 
     stations = pd.read_csv(STATIONS_CSV)
@@ -121,7 +123,7 @@ def main() -> None:
     done     = 0
     failures = 0
 
-    log.info("Starting — %d stations × %d years = %d requests  →  %s",
+    log.info("Starting - %d stations × %d years = %d requests  →  %s",
              len(stations), END_YEAR - START_YEAR + 1, total, OUTPUT_DIR)
 
     for _, row in stations.iterrows():
@@ -130,7 +132,7 @@ def main() -> None:
         prov_code  = PROVINCE_MAP.get(province)
 
         if not prov_code:
-            log.warning("Unknown province '%s' for station %s — skipping", province, climate_id)
+            log.warning("Unknown province '%s' for station %s - skipping", province, climate_id)
             continue
 
         for year in range(START_YEAR, END_YEAR + 1):

@@ -1,12 +1,12 @@
 """
-02_clean_stations.py — Filter and clean the ECCC station inventory.
+02_clean_stations.py - Filter and clean the ECCC station inventory.
 
 Reads:  data/raw/station_inventory.csv
 Writes: data/cleaned/dim_weather_station.csv
 
 Produces two tiers of stations for AB and SK:
-  FULL    — hourly coverage 2021–2026 (preferred)
-  PARTIAL — hourly coverage 2021–2024, used as fallback by proximity_match.py
+  FULL    - hourly coverage 2021-2026 (preferred)
+  PARTIAL - hourly coverage 2021-2024, used as fallback by proximity_match.py
              when no FULL station is within FALLBACK_THRESHOLD_KM
 """
 
