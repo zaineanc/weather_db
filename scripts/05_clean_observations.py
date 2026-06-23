@@ -12,6 +12,7 @@ SQL Server. Only fully-null measurement rows are removed.
 Encoding: latin-1 (ECCC MSC Datamart format).
 """
 
+import datetime  # must be imported before numpy/pandas to avoid PyCapsule_Import crash on first run (Windows)
 import glob
 import logging
 import pandas as pd

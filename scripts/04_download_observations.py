@@ -6,17 +6,19 @@ Reads:   data/cleaned/stations_to_download.csv  (proximity-matched stations only
 Saves:   data/raw/observations/{climate_id}/
          climate_hourly_{PROV}_{climate_id}_{year}_P1H.csv
 
-Resumable: skips files that already exist.
+Resumable: skips files for past years that already exist.
+Current year is always re-downloaded to pick up new hourly data.
 Failed downloads logged to download_failures.log for retry.
-
-First run takes time, subsequent runs are almost instant.
 """
 
+import datetime
 import time
 import logging
 import requests
 import pandas as pd
 from pathlib import Path
+
+CURRENT_YEAR = datetime.date.today().year
 
 # Configuration 
 
@@ -66,7 +68,7 @@ def _is_empty(content: bytes) -> bool:
 def download_year(climate_id: str, prov: str, year: int) -> bool:
     """Returns True on success/skip, False on failure. Only sleeps if a request was made."""
     out = _output_path(climate_id, prov, year)
-    if out.exists():
+    if out.exists() and year < CURRENT_YEAR:
         log.debug("Skip (exists): %s", out.name)
         return True
     time.sleep(DELAY_SECONDS)
@@ -115,9 +117,23 @@ def main() -> None:
         )
 
     stations = pd.read_csv(STATIONS_CSV)
+
+    _missing = {"STATION_ID", "PROVINCE"} - set(stations.columns)
+    if _missing:
+        raise ValueError(f"stations_to_download.csv is missing expected columns: {_missing}")
+
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     if FAILURE_LOG.exists():
         FAILURE_LOG.unlink()
+
+    # Remove folders for stations no longer in the proximity match
+    active_ids = set(stations["STATION_ID"].astype(str))
+    for folder in OUTPUT_DIR.iterdir():
+        if folder.is_dir() and folder.name not in active_ids:
+            log.info("Removing orphaned station folder: %s", folder.name)
+            for f in folder.iterdir():
+                f.unlink()
+            folder.rmdir()
 
     total    = len(stations) * (END_YEAR - START_YEAR + 1)
     done     = 0

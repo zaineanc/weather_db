@@ -96,8 +96,9 @@ else:
     log.warning("Asset map CSV not found - skipping bronze.station_asset_map load (%s)", MAP_PATH)
 
 # 4. Transform bronze → analytics via stored procedures
+# Order matters: asset map must be current before observations are scoped against it
 _call_sp("usp_transform_stations")
-_call_sp("usp_transform_observations")
 _call_sp("usp_transform_asset_map")
+_call_sp("usp_transform_observations")
 
 log.info("ETL complete - CreatedBy tag: %s", CREATED_BY)

@@ -7,7 +7,8 @@ Reads:   dbo.CostCenters (Code PK, UWI in format "100/04-26-068-09W5/00")
 Writes:  data/cleaned/well_locations.csv  (WELL_LOCATION=Code, LATITUDE, LONGITUDE)
 """
 
-import hashlib  # must be imported before pyodbc to avoid SSL init crash on first run (Windows/ODBC Driver 18)
+import datetime  # must be imported before numpy/pandas to avoid PyCapsule_Import crash on first run (Windows)
+import hashlib   # must be imported before pyodbc to avoid SSL init crash on first run (Windows/ODBC Driver 18)
 import math
 import re
 import sys

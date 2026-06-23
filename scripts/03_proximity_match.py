@@ -19,6 +19,7 @@ Writes:  data/cleaned/station_asset_map.csv  (WELL_LOCATION, STATION_ID, STATION
          data/cleaned/stations_to_download.csv  (unique validated stations for download)
 """
 
+import datetime  # must be imported before numpy/pandas to avoid PyCapsule_Import crash on first run (Windows)
 import math
 import requests
 import pandas as pd
@@ -86,6 +87,14 @@ def nearest_valid(well_lat, well_lon, candidates: pd.DataFrame):
 wells    = pd.read_csv(WELLS_PATH)
 stations = pd.read_csv(STATIONS_PATH)
 
+_missing_wells = {"WELL_LOCATION", "LATITUDE", "LONGITUDE"} - set(wells.columns)
+if _missing_wells:
+    raise ValueError(f"well_locations.csv is missing expected columns: {_missing_wells}")
+
+_missing_stns = {"STATION_ID", "STATION_NAME", "PROVINCE", "LATITUDE", "LONGITUDE", "COVERAGE_TIER"} - set(stations.columns)
+if _missing_stns:
+    raise ValueError(f"dim_weather_station.csv is missing expected columns: {_missing_stns}")
+
 full_stns    = stations[stations["COVERAGE_TIER"] == "FULL"]
 partial_stns = stations[stations["COVERAGE_TIER"] == "PARTIAL"]
 
@@ -148,7 +157,7 @@ map_df.to_csv(MAP_PATH, index=False)
 # Unique stations needed for download
 
 unique = (stations[stations["STATION_ID"].isin(map_df["STATION_ID"])]
-          [["STATION_ID", "NUMERIC_STATION_ID", "STATION_NAME", "PROVINCE",
+          [["STATION_ID", "STATION_NAME", "PROVINCE",
             "LATITUDE", "LONGITUDE", "COVERAGE_TIER"]]
           .drop_duplicates()
           .sort_values("STATION_NAME"))
