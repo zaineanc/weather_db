@@ -1,10 +1,11 @@
 """
 01_extract_wells_from_db.py
-Query dbo.CostCenters for the authoritative well list and convert each
-formatted UWI to WGS84 lat/lon.
+Query dbo._PbC_WellHierarchy for the authoritative well list (one row per
+well, filtered to actual wellbores) and convert each UWI to WGS84 lat/lon.
 
-Reads:   dbo.CostCenters (Code PK, UWI in format "100/04-26-068-09W5/00")
-Writes:  data/cleaned/well_locations.csv  (WELL_LOCATION=Code, LATITUDE, LONGITUDE)
+Reads:   dbo._PbC_WellHierarchy (well_id, uwi in either dashed format
+         "100/04-26-068-09W5/00" or compact format "100042606809W500")
+Writes:  data/cleaned/well_locations.csv  (WELL_LOCATION=well_id, LATITUDE, LONGITUDE)
 """
 
 import datetime  # must be imported before numpy/pandas to avoid PyCapsule_Import crash on first run (Windows)
@@ -34,7 +35,8 @@ LSD_RC = {
     13:(3,0), 14:(3,1), 15:(3,2), 16:(3,3),
 }
 
-UWI_RE = re.compile(r'^[A-Za-z0-9]+/(\d+)-(\d+)-(\d+)-(\d+)W(\d)(?:/\d+)?$')
+UWI_RE_DASHED  = re.compile(r'^[A-Za-z0-9]+/(\d+)-(\d+)-(\d+)-(\d+)W(\d)(?:/\d+)?$')
+UWI_RE_COMPACT = re.compile(r'^\d{3}(\d{2})(\d{2})(\d{3})(\d{2})W(\d)(?:\d{2})?$')
 
 
 def section_rc(s: int):
@@ -75,10 +77,12 @@ def dls_to_latlon(lsd: int, section: int, township: int,
 
 def parse_formatted_uwi(uwi: str):
     """
-    Parse '100/04-26-068-09W5/00' → (lsd, section, township, range, meridian).
-    Returns None if the format doesn't match or meridian is unsupported.
+    Parse '100/04-26-068-09W5/00' or '100042606809W500' →
+    (lsd, section, township, range, meridian).
+    Returns None if neither format matches or meridian is unsupported.
     """
-    m = UWI_RE.match(uwi.strip())
+    stripped = uwi.strip()
+    m = UWI_RE_DASHED.match(stripped) or UWI_RE_COMPACT.match(stripped)
     if not m:
         return None
     lsd, sec, twp, rng, mer = (int(x) for x in m.groups())
@@ -94,11 +98,18 @@ engine = create_engine(f"mssql+pyodbc:///?odbc_connect={params}")
 
 with engine.connect() as conn:
     wells = pd.read_sql(
-        text("SELECT Code, UWI FROM dbo.CostCenters WHERE UWI IS NOT NULL AND UWI != ''"),
+        text(
+            "SELECT well_id AS Code, uwi AS UWI "
+            "FROM dbo._PbC_WellHierarchy "
+            "WHERE (IsDeleted IS NULL OR IsDeleted = 0) "
+            "  AND active = 'Y' "
+            "  AND type IN ('Well', 'Injection Well') "
+            "  AND uwi IS NOT NULL AND uwi != ''"
+        ),
         conn,
     )
 
-print(f"Fetched {len(wells)} wells from dbo.CostCenters")
+print(f"Fetched {len(wells)} wells from dbo._PbC_WellHierarchy")
 
 rows    = []
 skipped = []

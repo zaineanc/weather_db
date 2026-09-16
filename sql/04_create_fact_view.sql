@@ -1,6 +1,18 @@
 -- create_fact_view.sql
 -- Run in SSMS or via SQLTools after all tables are loaded.
 -- This is the view Power BI connects to.
+--
+-- m.CC_NUM holds a well_id from dbo._PbC_WellHierarchy (one row per well),
+-- not a dbo.CostCenters.Code. CC_NAME/CC_AREA/PRODUCING_ZONE are reached by
+-- going well_id -> costcenter -> dbo.CostCenters.Code, so a well missing a
+-- costcenter link still appears in the view with weather data, just with
+-- those three columns NULL.
+--
+-- The join to DIM_STATION_ASSET_MAP filters IsDeleted = 0 so that a
+-- soft-deleted stale mapping row (e.g. an old dbo.CostCenters.Code-style row
+-- left over from before the well_id switch) doesn't fan out this join and
+-- double-count a shared station's observations under two different CC_NUM
+-- values.
 
 CREATE OR ALTER VIEW weather.VW_FACT_WEATHER_DAILY AS
 SELECT
@@ -45,7 +57,10 @@ SELECT
 FROM       weather.FACT_WEATHER_OBSERVATIONS  o
 JOIN       weather.DIM_WEATHER_STATION        s  ON o.STATION_ID = s.STATION_ID
 JOIN       weather.DIM_STATION_ASSET_MAP      m  ON s.STATION_ID = m.STATION_ID
-JOIN       dbo.CostCenters                    c  ON m.CC_NUM      = c.Code
+                                                 AND m.IsDeleted  = 0
+LEFT JOIN  dbo._PbC_WellHierarchy             wh ON m.CC_NUM      = wh.well_id
+                                                 AND (wh.IsDeleted IS NULL OR wh.IsDeleted = 0)
+LEFT JOIN  dbo.CostCenters                    c  ON wh.costcenter = c.Code
 
 GROUP BY
     m.CC_NUM,

@@ -84,7 +84,7 @@ def nearest_valid(well_lat, well_lon, candidates: pd.DataFrame):
 
 # Load data 
 
-wells    = pd.read_csv(WELLS_PATH)
+wells    = pd.read_csv(WELLS_PATH, dtype={"WELL_LOCATION": str})
 stations = pd.read_csv(STATIONS_PATH)
 
 _missing_wells = {"WELL_LOCATION", "LATITUDE", "LONGITUDE"} - set(wells.columns)

@@ -118,7 +118,7 @@ else:
 # 3. Bronze load: station-asset map
 # Key = every business column, same reasoning as weather_station above.
 if MAP_PATH.exists():
-    asset_map = pd.read_csv(MAP_PATH)
+    asset_map = pd.read_csv(MAP_PATH, dtype={"WELL_LOCATION": str})
     _bronze_load(asset_map, "station_asset_map", chunksize=500, key_cols=list(asset_map.columns))
 else:
     log.warning("Asset map CSV not found - skipping bronze.station_asset_map load (%s)", MAP_PATH)
