@@ -143,7 +143,7 @@ There are also a few one-off scripts in this folder (with a date in their name) 
 
 ## Setting up from scratch
 
-1. Create a `config.py` file in the project folder with your database connection details. This file is never committed to version control since it holds a password.
+1. Create a `config.py` file in the project folder with your database connection details. This file is never committed to version control since it holds a password. Ask Jaco for SSMS login credentials
 2. Set up the Python virtual environment in the `venv/` folder and install the required packages.
 3. Run the SQL setup scripts in order: `sql/01`, then `sql/02`, then `sql/03`.
 4. Run the Python scripts in order: `01` through `06`.
