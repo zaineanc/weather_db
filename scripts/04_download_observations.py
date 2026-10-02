@@ -1,13 +1,14 @@
 """
-03_download_observations.py - Bulk download ECCC hourly observations.
+04_download_observations.py - Bulk download ECCC hourly observations.
 
 Source:  MSC Datamart (dd.weather.gc.ca), one CSV per station per year
 Reads:   data/cleaned/stations_to_download.csv  (proximity-matched stations only)
 Saves:   data/raw/observations/{climate_id}/
          climate_hourly_{PROV}_{climate_id}_{year}_P1H.csv
 
-Resumable: skips files for past years that already exist.
-Current year is always re-downloaded to pick up new hourly data.
+Resumable: skips files for past years that were downloaded after that year
+was complete (see _is_complete). The current year, and the previous year until
+its final file has been captured, are re-downloaded to pick up new hourly data.
 Failed downloads logged to download_failures.log for retry.
 """
 
@@ -27,7 +28,7 @@ OUTPUT_DIR   = Path("data/raw/observations")
 FAILURE_LOG  = OUTPUT_DIR / "download_failures.log"
 
 START_YEAR = 2021
-END_YEAR   = 2026   # inclusive
+END_YEAR   = CURRENT_YEAR   # inclusive
 
 DELAY_SECONDS   = 0.3
 REQUEST_TIMEOUT = 60
@@ -65,10 +66,20 @@ def _is_empty(content: bytes) -> bool:
     return len(content) < 200
 
 
+def _is_complete(out: Path, year: int) -> bool:
+    """A past year's file is final only if it was saved after that year ended.
+    Feb 1 cut-off leaves a month for ECCC to publish late December readings,
+    so the Jan 1 run re-downloads the previous year and the Feb 1 run finalises it."""
+    if not out.exists() or year >= CURRENT_YEAR:
+        return False
+    saved_on = datetime.date.fromtimestamp(out.stat().st_mtime)
+    return saved_on >= datetime.date(year + 1, 2, 1)
+
+
 def download_year(climate_id: str, prov: str, year: int) -> bool:
     """Returns True on success/skip, False on failure. Only sleeps if a request was made."""
     out = _output_path(climate_id, prov, year)
-    if out.exists() and year < CURRENT_YEAR:
+    if _is_complete(out, year):
         log.debug("Skip (exists): %s", out.name)
         return True
     time.sleep(DELAY_SECONDS)
@@ -113,7 +124,7 @@ def download_year(climate_id: str, prov: str, year: int) -> bool:
 def main() -> None:
     if not STATIONS_CSV.exists():
         raise FileNotFoundError(
-            f"{STATIONS_CSV} not found - run 02_clean_stations.py first."
+            f"{STATIONS_CSV} not found - run 03_proximity_match.py first."
         )
 
     stations = pd.read_csv(STATIONS_CSV)

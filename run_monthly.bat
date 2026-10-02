@@ -5,67 +5,83 @@
 :: Runs scripts 04 (download), 05 (clean), 06 (bronze load + analytics upsert).
 :: Scripts 01-03 are one-time setup and are NOT included here.
 ::
+:: Paths are resolved from this file's own location, so the project folder can
+:: live anywhere. The working directory is switched to the project folder
+:: before any script runs, because the scripts use relative data/ paths and
+:: Task Scheduler otherwise starts in C:\Windows\System32.
+::
 :: Windows Task Scheduler setup:
 ::   Trigger : Monthly, Day 1, 02:00 AM
 ::   Action  : Start a program
 ::               Program : cmd.exe
-::               Arguments: /c "C:\Users\AimenZahid\OneDrive - Chirality Research Inc\Desktop\weather_db\run_monthly.bat"
-::   Run whether user is logged on or not: checked
+::               Arguments: /c "<project folder>\run_monthly.bat"
+::
+:: Exit code 0 = all three scripts succeeded, 1 = a script failed (see log).
 :: ============================================================================
 
-SET PROJECT_DIR=C:\Users\AimenZahid\OneDrive - Chirality Research Inc\Desktop\weather_db
-SET VENV_ACTIVATE=%PROJECT_DIR%\venv\Scripts\activate.bat
+setlocal
+
+SET PROJECT_DIR=%~dp0
+SET PROJECT_DIR=%PROJECT_DIR:~0,-1%
+SET PYTHON=%PROJECT_DIR%\venv\Scripts\python.exe
 SET SCRIPTS_DIR=%PROJECT_DIR%\scripts
 SET LOG_DIR=%PROJECT_DIR%\logs
 
-:: Build log filename: run_YYYYMMDD.log using wmic for reliable date formatting
-FOR /F "tokens=2 delims==" %%I IN ('wmic os get localdatetime /value') DO SET DT=%%I
-SET LOG_FILE=%LOG_DIR%\run_%DT:~0,8%.log
+:: Scripts log non-ASCII characters (e.g. arrows); without UTF-8 mode those
+:: fail to encode when stdout is redirected to the log file.
+SET PYTHONUTF8=1
+
+:: Build log filename: run_YYYYMMDD.log (wmic is deprecated on Windows 11)
+FOR /F %%I IN ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd"') DO SET DT=%%I
+SET LOG_FILE=%LOG_DIR%\run_%DT%.log
 
 IF NOT EXIST "%LOG_DIR%" MKDIR "%LOG_DIR%"
 
 ECHO. >> "%LOG_FILE%"
 ECHO ============================================================ >> "%LOG_FILE%"
 ECHO  Monthly weather pipeline started %DATE% %TIME% >> "%LOG_FILE%"
-ECHO  CreatedBy tag will be: PyScript%DT:~0,8% >> "%LOG_FILE%"
+ECHO  CreatedBy tag will be: PyScript%DT% >> "%LOG_FILE%"
 ECHO ============================================================ >> "%LOG_FILE%"
 
-:: Activate virtual environment
-CALL "%VENV_ACTIVATE%" >> "%LOG_FILE%" 2>&1
+CD /D "%PROJECT_DIR%"
 IF %ERRORLEVEL% NEQ 0 (
-    ECHO FAILED: Could not activate venv at %VENV_ACTIVATE% >> "%LOG_FILE%" 2>&1
+    ECHO FAILED: Could not change directory to %PROJECT_DIR% >> "%LOG_FILE%"
     EXIT /B 1
 )
 
-:: Script 04 - Download new ECCC observations
-ECHO [%TIME%] Running 04_download_observations.py ... >> "%LOG_FILE%"
-python "%SCRIPTS_DIR%\04_download_observations.py" >> "%LOG_FILE%" 2>&1
-IF %ERRORLEVEL% NEQ 0 (
-    ECHO FAILED: 04_download_observations.py exited with error %ERRORLEVEL% >> "%LOG_FILE%"
+IF NOT EXIST "%PYTHON%" (
+    ECHO FAILED: venv Python not found at %PYTHON% >> "%LOG_FILE%"
     EXIT /B 1
 )
-ECHO [%TIME%] 04_download_observations.py completed OK >> "%LOG_FILE%"
 
-:: Script 05 - Clean and rebuild bronze-ready fact CSV
-ECHO [%TIME%] Running 05_clean_observations.py ... >> "%LOG_FILE%"
-python "%SCRIPTS_DIR%\05_clean_observations.py" >> "%LOG_FILE%" 2>&1
-IF %ERRORLEVEL% NEQ 0 (
-    ECHO FAILED: 05_clean_observations.py exited with error %ERRORLEVEL% >> "%LOG_FILE%"
-    EXIT /B 1
-)
-ECHO [%TIME%] 05_clean_observations.py completed OK >> "%LOG_FILE%"
+CALL :run_step 04_download_observations.py
+IF %ERRORLEVEL% NEQ 0 EXIT /B 1
 
-:: Script 06 - Load to bronze, upsert to analytics via stored procedures
-ECHO [%TIME%] Running 06_load_to_ssms.py ... >> "%LOG_FILE%"
-python "%SCRIPTS_DIR%\06_load_to_ssms.py" >> "%LOG_FILE%" 2>&1
-IF %ERRORLEVEL% NEQ 0 (
-    ECHO FAILED: 06_load_to_ssms.py exited with error %ERRORLEVEL% >> "%LOG_FILE%"
-    EXIT /B 1
-)
-ECHO [%TIME%] 06_load_to_ssms.py completed OK >> "%LOG_FILE%"
+CALL :run_step 05_clean_observations.py
+IF %ERRORLEVEL% NEQ 0 EXIT /B 1
+
+CALL :run_step 06_load_to_ssms.py
+IF %ERRORLEVEL% NEQ 0 EXIT /B 1
 
 ECHO ============================================================ >> "%LOG_FILE%"
 ECHO  Pipeline completed successfully %DATE% %TIME% >> "%LOG_FILE%"
 ECHO ============================================================ >> "%LOG_FILE%"
 
+EXIT /B 0
+
+
+:: ----------------------------------------------------------------------------
+:: run_step <script name> - run one script, log its output, stop on failure
+:: ----------------------------------------------------------------------------
+:run_step
+ECHO [%TIME%] Running %~1 ...
+ECHO [%TIME%] Running %~1 ... >> "%LOG_FILE%"
+"%PYTHON%" "%SCRIPTS_DIR%\%~1" >> "%LOG_FILE%" 2>&1
+IF %ERRORLEVEL% NEQ 0 (
+    ECHO FAILED: %~1 exited with error %ERRORLEVEL% - see %LOG_FILE%
+    ECHO FAILED: %~1 exited with error %ERRORLEVEL% >> "%LOG_FILE%"
+    EXIT /B 1
+)
+ECHO [%TIME%] %~1 completed OK
+ECHO [%TIME%] %~1 completed OK >> "%LOG_FILE%"
 EXIT /B 0

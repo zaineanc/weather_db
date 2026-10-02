@@ -8,3 +8,6 @@ __pycache__/
 # Generated / downloaded data — too large for git
 data/cleaned/
 data/raw/observations/
+
+# Monthly run logs
+logs/

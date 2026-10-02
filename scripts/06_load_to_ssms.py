@@ -7,7 +7,7 @@ Flow:
   2. Call stored procedures to upsert from bronze into the analytics (weather) schema.
      Deduplication there is a second, independent safety net via WHERE NOT EXISTS.
 
-Run sql/01_create_bronze_tables.sql, sql/02_alter_analytics_tables.sql, and
+Run sql/01_create_bronze_tables.sql, sql/02_create_analytics_tables.sql, and
 sql/03_create_stored_procedures.sql in SSMS before the first run of this script.
 
 Monthly incremental runs are safe: source CSVs are re-derived from the full
@@ -96,7 +96,7 @@ def _call_sp(sp_name: str) -> None:
 # Key = every business column, so unchanged station rows never re-load, but a
 # genuine metadata change (e.g. ECCC extends HLY_LAST_YEAR) still lands as a new row.
 if DIM_PATH.exists():
-    stations = pd.read_csv(DIM_PATH)
+    stations = pd.read_csv(DIM_PATH, dtype={"STATION_ID": str})
     _bronze_load(stations, "weather_station", chunksize=500, key_cols=list(stations.columns))
 else:
     log.warning("Station CSV not found - skipping bronze.weather_station load (%s)", DIM_PATH)
@@ -107,6 +107,7 @@ else:
 if FACT_PATH.exists():
     obs = pd.read_csv(
         FACT_PATH,
+        dtype={"STATION_ID": str},  # all-digit IDs would otherwise parse as int and break the bronze key merge
         parse_dates=["OBSERVATION_TIMESTAMP"],
         low_memory=False,
     )
@@ -118,7 +119,7 @@ else:
 # 3. Bronze load: station-asset map
 # Key = every business column, same reasoning as weather_station above.
 if MAP_PATH.exists():
-    asset_map = pd.read_csv(MAP_PATH, dtype={"WELL_LOCATION": str})
+    asset_map = pd.read_csv(MAP_PATH, dtype={"WELL_LOCATION": str, "STATION_ID": str})
     _bronze_load(asset_map, "station_asset_map", chunksize=500, key_cols=list(asset_map.columns))
 else:
     log.warning("Asset map CSV not found - skipping bronze.station_asset_map load (%s)", MAP_PATH)
