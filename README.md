@@ -154,6 +154,10 @@ Creates the one view that Power BI connects to. It combines the weather data, th
 
 There are also a few one-off scripts in this folder (with a date in their name) that were used for specific cleanup or migration jobs. They are not part of the regular setup and are kept only as a record of what was done and why.
 
+## Tests
+
+The `tests/` folder holds non-destructive checks for the scripts, the batch files, the local data and the data sources. Run `venv\Scripts\python.exe -m pytest` for the offline checks, and add `--network` (ECCC) or `--db` (read-only production checks). See [tests/README.md](tests/README.md).
+
 ## Setting up from scratch
 
 1. Create a `config.py` file in the project folder with your database connection details. This file is never committed to version control since it holds a password. Ask Jaco for SSMS login credentials

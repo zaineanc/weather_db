@@ -23,7 +23,7 @@ its inventory, so `bronze.*` is the only remaining copy.
    - **Read (allowed only with permission):**
      `scripts/01_extract_wells_from_db.py`, and plain `SELECT` queries,
      including the read-only files `sql/test_queries_*.sql` and
-     `sql/verify_*.sql`.
+     `sql/verify_*.sql`, and `pytest --db` (`tests/test_db_readonly.py`).
    - **Write (Claude never runs these):** `scripts/06_load_to_ssms.py`,
      `run_monthly.bat`, `run_now.bat`, `main.py`, `pipeline_control.py`, the
      scheduled task, and every other file
@@ -90,6 +90,10 @@ same care applies:
 - Testing `run_monthly.bat` / `run_now.bat` / `main.py` /
   `pipeline_control.py` in a scratchpad copy with **stub**
   scripts in place of the real ones, never with the real 06.
+- The test suite **without `--db`**: `venv\Scripts\python.exe -m pytest`
+  (offline) and `pytest --network` (adds read-only ECCC requests). Pass
+  `--basetemp` pointing into the scratchpad. `--db` is a database read and needs
+  permission like any other.
 
 ## Secrets
 

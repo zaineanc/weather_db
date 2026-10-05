@@ -4,6 +4,7 @@ config.py
 venv/
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # Generated / downloaded data — too large for git
 data/cleaned/
