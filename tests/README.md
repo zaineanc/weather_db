@@ -16,7 +16,7 @@ From the project folder:
 venv\Scripts\python.exe -m pytest
 ```
 
-A healthy result looks like `248 passed, 13 skipped, 3 xfailed`. The skipped tests are the opt-in ones below.
+A healthy result looks like `255 passed, 13 skipped, 3 xfailed`. The skipped tests are the opt-in ones below.
 
 ## What to run when
 

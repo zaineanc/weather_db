@@ -5,7 +5,9 @@ pipeline_control.py - Start or stop the weather pipeline by hand.
   2. Manual run  - run_now.bat, the same run plus a pass/fail summary and a
                    "press any key" pause at the end
   3. Stop        - stop a pipeline that is already running, whoever started it
-  4. Status      - show whether a pipeline is running
+  4. Status      - show whether a pipeline is running, and the automation
+                   (scheduled task): its timing and whether it's active,
+                   paused or running now
   5. Schedule    - set up, change, pause or remove the monthly scheduled task
                    (see schedule_setup.py)
 
@@ -299,16 +301,45 @@ def stop_pipeline() -> int:
     return 0
 
 
+def _print_automation() -> None:
+    """The scheduled task: what it runs on, and whether it's paused, running or waiting."""
+    import schedule_setup
+    pad = " " * 13
+    try:
+        tasks = schedule_setup.find_tasks()
+    except Exception as exc:
+        print(f"Automation : could not read Task Scheduler ({type(exc).__name__}: {exc})")
+        return
+    if not tasks:
+        print("Automation : NOT SET UP - nothing runs automatically")
+        print(f"{pad}Choose 5, then 1, to set it up.")
+        return
+    for i, task in enumerate(tasks):
+        print(f"{'Automation :' if i == 0 else pad[:-1]} {schedule_setup.task_schedule_text(task)}")
+        print(f"{pad}{schedule_setup.task_status_text(task)}")
+        print(f"{pad}{schedule_setup.task_last_run_text(task)}")
+    if len(tasks) > 1:
+        print(f"{pad}WARNING: more than one schedule - the pipeline will run more than once.")
+    hint = "5, then 3, to resume" if any(t.get("State") == "Disabled" for t in tasks) \
+        else "5 to change, pause or remove it"
+    print(f"{pad}Choose {hint}.")
+
+
 def show_status() -> int:
-    running = find_pipeline_processes()
-    if running:
-        print("A pipeline is running:")
-        _print_processes(running)
+    try:
+        running = find_pipeline_processes()
+    except Exception as exc:
+        print(f"Pipeline   : could not check ({type(exc).__name__}: {exc})")
     else:
-        print("No pipeline is running.")
+        if running:
+            print("Pipeline   : RUNNING")
+            _print_processes(running)
+        else:
+            print("Pipeline   : not running")
+    _print_automation()
     log = _latest_log()
     if log:
-        print(f"Latest log: {log}")
+        print(f"Latest log : {log}")
     return 0
 
 
@@ -317,7 +348,7 @@ Weather pipeline control  ({project})
   1  Monthly run   (run_monthly.bat - what the scheduled task runs)
   2  Manual run    (run_now.bat - same run, waits for a key at the end)
   3  Stop a running pipeline
-  4  Status
+  4  Status        (is a run going on? is the automation active or paused?)
   5  Monthly schedule (set up, change, pause or remove)
   Q  Quit"""
 

@@ -303,7 +303,7 @@ def test_paused_schedule_shows_no_next_run(monkeypatch, capsys):
         "NextRun": "Mon 2026-11-02 10:00", "LastRun": None, "LastResult": 267011}])
     ss.show()
     out = capsys.readouterr().out
-    assert "paused" in out and "2026-11-02" not in out
+    assert "PAUSED" in out and "2026-11-02" not in out
 
 
 def test_show_reports_a_failed_lookup(monkeypatch, capsys):

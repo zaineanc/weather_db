@@ -351,16 +351,38 @@ def ask_schedule():
 
 # Actions
 
+def task_schedule_text(task: dict) -> str:
+    """'First Tuesday of every month at 10:00', or a fallback for hand-made tasks."""
+    description = (task.get("Description") or "").split(". Runs ")[0].strip()
+    name = task["FullName"].lstrip("\\")
+    if description:
+        return description if name == TASK_NAME else f"{description}  (task \"{name}\")"
+    return f"task \"{name}\" (made outside this tool - open Task Scheduler for its timing)"
+
+
+def task_status_text(task: dict) -> str:
+    """Whether the automation is paused, running right now, or waiting for its next run."""
+    state = task.get("State")
+    if state == "Disabled":
+        return "PAUSED - won't run until you resume it"
+    if state == "Running":
+        return "RUNNING NOW - started by the schedule"
+    return f"Active - next run {task.get('NextRun') or 'not scheduled'}"
+
+
+def task_last_run_text(task: dict) -> str:
+    if not task.get("LastRun"):
+        return "Last run: never"
+    code = task.get("LastResult")
+    result = RESULTS.get(code, f"code 0x{code:X}" if isinstance(code, int) else "unknown")
+    return f"Last run: {task['LastRun']} - {result}"
+
+
 def _print_tasks(tasks: list) -> None:
     for t in tasks:
-        result = RESULTS.get(t["LastResult"], f"code 0x{t['LastResult']:X}")
-        print(f"  {t['FullName'].lstrip(chr(92))}   ({t['State']})")
-        if t.get("Description"):
-            print(f"    {t['Description'].split('. Runs ')[0]}")
-        next_run_text = ("none - paused (choose 3 to resume)" if t["State"] == "Disabled"
-                         else t["NextRun"] or "-")
-        print(f"    Next run: {next_run_text}    Last run: {t['LastRun'] or 'never'}"
-              f"    Last result: {result if t['LastRun'] else '-'}")
+        print(f"  {task_schedule_text(t)}")
+        print(f"    Status: {task_status_text(t)}")
+        print(f"    {task_last_run_text(t)}")
 
 
 def _find_tasks_or_explain():
@@ -379,7 +401,7 @@ def show() -> int:
     if not tasks:
         print("No scheduled task runs this project's pipeline yet.")
         return 0
-    print("Scheduled task(s) that run this project's run_monthly.bat:")
+    print("Current automation:")
     _print_tasks(tasks)
     if len(tasks) > 1:
         print("  WARNING: more than one task - the pipeline will run more than once. "

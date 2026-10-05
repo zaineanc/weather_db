@@ -243,6 +243,76 @@ def test_run_rechecks_after_the_confirmation(sandbox, monkeypatch):
     assert not (sandbox / "ran.txt").exists()
 
 
+# Status: pipeline + automation
+
+def _task(state, next_run="Tue 2026-11-03 10:00", last_run=None, last_result=267011,
+          name="\\weather_db monthly", description="First Tuesday of every month at 10:00. Runs ..."):
+    return {"FullName": name, "State": state, "Description": description,
+            "NextRun": next_run, "LastRun": last_run, "LastResult": last_result}
+
+
+def _status(monkeypatch, capsys, tasks=None, running=(), task_error=None):
+    import schedule_setup
+    def find_tasks():
+        if task_error:
+            raise task_error
+        return tasks or []
+    monkeypatch.setattr(schedule_setup, "find_tasks", find_tasks)
+    monkeypatch.setattr(pc, "find_pipeline_processes", lambda: list(running))
+    assert pc.show_status() == 0
+    return capsys.readouterr().out
+
+
+def test_status_shows_a_paused_automation(monkeypatch, capsys):
+    out = _status(monkeypatch, capsys, [_task("Disabled")])
+    assert "Automation : First Tuesday of every month at 10:00" in out
+    assert "PAUSED" in out and "2026-11-03" not in out
+    assert "Choose 5, then 3, to resume" in out
+
+
+def test_status_shows_an_active_automation(monkeypatch, capsys):
+    out = _status(monkeypatch, capsys, [_task("Ready", last_run="Tue 2026-10-06 10:00", last_result=0)])
+    assert "Active - next run Tue 2026-11-03 10:00" in out
+    assert "Last run: Tue 2026-10-06 10:00 - OK" in out
+
+
+def test_status_shows_a_scheduled_run_in_progress(monkeypatch, capsys):
+    proc = {"ProcessId": 5, "ParentProcessId": 1, "CommandLine": r"C:\p\scripts\05_clean_observations.py"}
+    out = _status(monkeypatch, capsys, [_task("Running")], running=[proc])
+    assert "Pipeline   : RUNNING" in out and "05_clean_observations.py" in out
+    assert "RUNNING NOW - started by the schedule" in out
+
+
+def test_status_shows_a_failed_last_run(monkeypatch, capsys):
+    out = _status(monkeypatch, capsys, [_task("Ready", last_run="Tue 2026-10-06 10:00", last_result=1)])
+    assert "FAILED" in out
+
+
+def test_status_when_no_automation_is_set_up(monkeypatch, capsys):
+    out = _status(monkeypatch, capsys, [])
+    assert "Pipeline   : not running" in out
+    assert "NOT SET UP" in out and "Choose 5, then 1" in out
+
+
+def test_status_warns_about_duplicate_schedules(monkeypatch, capsys):
+    out = _status(monkeypatch, capsys, [_task("Ready"), _task("Ready", name="\\Old\\weather run",
+                                                              description="")])
+    assert "more than one schedule" in out
+    assert 'task "Old\\weather run" (made outside this tool' in out
+
+
+def test_status_survives_lookup_failures(monkeypatch, capsys):
+    import schedule_setup
+    monkeypatch.setattr(schedule_setup, "find_tasks", lambda: (_ for _ in ()).throw(OSError("no ps")))
+    def broken():
+        raise OSError("no ps")
+    monkeypatch.setattr(pc, "find_pipeline_processes", broken)
+    assert pc.show_status() == 0
+    out = capsys.readouterr().out
+    assert "Pipeline   : could not check" in out
+    assert "Automation : could not read Task Scheduler" in out
+
+
 def test_db_step_detection():
     assert pc._db_step_running([{"ProcessId": 1, "CommandLine": r"C:\p\scripts\06_load_to_ssms.py"}])
     assert not pc._db_step_running([{"ProcessId": 1, "CommandLine": r"C:\p\scripts\05_clean_observations.py"}])

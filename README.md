@@ -89,7 +89,7 @@ Don't recreate these files by running scripts 01–03. They decide which well us
 venv\Scripts\python.exe -m pytest
 ```
 
-You should see something like `248 passed, 13 skipped, 3 xfailed`. The 3 `xfailed` are known bugs and are expected (see [tests/README.md](tests/README.md)).
+You should see something like `255 passed, 13 skipped, 3 xfailed`. The 3 `xfailed` are known bugs and are expected (see [tests/README.md](tests/README.md)).
 
 **6. Do a first run (on the office network)**
 
@@ -151,7 +151,7 @@ venv\Scripts\python.exe main.py
 | 1 Monthly run | Runs `run_monthly.bat`, exactly what the schedule runs |
 | 2 Manual run | Same run, plus a pass/fail summary and "press any key" at the end |
 | 3 Stop | Stops a running pipeline, including one started by the schedule or by double-clicking a `.bat` |
-| 4 Status | Shows whether a pipeline is running, and the latest log |
+| 4 Status | Shows whether a pipeline is running, the automation (when it runs, and whether it is **active**, **paused** or **running now**), its last result, and the latest log |
 | 5 Monthly schedule | Shows the schedule (next run, last result). Lets you set it up, change it, pause it or remove it |
 
 - **It always asks first.** Every run, stop and schedule change asks you to type `yes`, because the run writes to the production database.
