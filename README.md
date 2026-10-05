@@ -119,6 +119,19 @@ This is scheduled through Windows Task Scheduler to run automatically on the 1st
 
 You only need to re-run scripts 01 through 03 if wells are added, retired, or reassigned to a different cost centre.
 
+**Running or stopping it by hand**: `main.py` opens a small menu (the code lives in `pipeline_control.py`, which you can also run directly):
+
+```
+venv\Scripts\python.exe main.py
+```
+
+- **Monthly run** runs `run_monthly.bat`, exactly what the scheduled task runs.
+- **Manual run** runs `run_now.bat`: the same run, plus a pass/fail summary at the end.
+- **Stop** stops a pipeline that is already running, even one started by the scheduled task or by double-clicking a `.bat` file.
+- **Status** shows whether a pipeline is running.
+
+Every run and every stop asks you to type `yes` first, because the run writes to the production database. While a run is going, press Ctrl+C to be asked whether to stop it. Only one copy of the script can be open at a time, and it refuses to start a run while another pipeline is already running. You can skip the menu with `--monthly`, `--manual`, `--stop` or `--status`; it still asks you to confirm.
+
 ## The SQL scripts
 
 These live in the `sql/` folder. The four numbered scripts (01 through 04) set up everything the pipeline needs and only need to be run once, in order, before the pipeline's first run.

@@ -25,7 +25,8 @@ its inventory, so `bronze.*` is the only remaining copy.
      including the read-only files `sql/test_queries_*.sql` and
      `sql/verify_*.sql`.
    - **Write (Claude never runs these):** `scripts/06_load_to_ssms.py`,
-     `run_monthly.bat`, `run_now.bat`, the scheduled task, and every other file
+     `run_monthly.bat`, `run_now.bat`, `main.py`, `pipeline_control.py`, the
+     scheduled task, and every other file
      under `sql/`.
    - Any code that imports `config` / `CONN_STRING`, or uses `pyodbc`,
      `sqlalchemy`, `sqlcmd`, `Invoke-Sqlcmd`, `az sql`, SQLTools or SSMS, is
@@ -86,7 +87,8 @@ same care applies:
 - Scripts 02, 04 and 05: they only talk to ECCC (`dd.weather.gc.ca`) and
   local files. Test them in a scratchpad copy of the folder structure, since
   they use relative `data/` paths.
-- Testing `run_monthly.bat` / `run_now.bat` in a scratchpad copy with **stub**
+- Testing `run_monthly.bat` / `run_now.bat` / `main.py` /
+  `pipeline_control.py` in a scratchpad copy with **stub**
   scripts in place of the real ones, never with the real 06.
 
 ## Secrets
