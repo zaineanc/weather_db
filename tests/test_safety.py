@@ -12,7 +12,7 @@ import subprocess
 
 import pytest
 
-from _support import ROOT, SCRIPT, SQL_DIR, TESTS, assert_read_only, strip_sql_comments
+from _support import CONTROL, ROOT, SCRIPT, SQL_DIR, TESTS, assert_read_only, strip_sql_comments
 
 DB_MODULES = {"config", "pyodbc", "sqlalchemy"}
 
@@ -22,7 +22,8 @@ DB_ACCESS_ALLOWED = {SCRIPT["01"], SCRIPT["06"], TESTS / "test_db_readonly.py"}
 
 def _python_files():
     """Code files to scan. config.example.py only defines the template's CONN_STRING."""
-    files = [*ROOT.glob("*.py"), *(ROOT / "scripts").glob("*.py"), *TESTS.glob("*.py")]
+    files = [*ROOT.glob("*.py"), *(ROOT / "scripts").glob("*.py"), *CONTROL.glob("*.py"),
+             *TESTS.glob("*.py")]
     return [f for f in files if f.name not in ("config.py", "config.example.py")]
 
 
@@ -52,8 +53,8 @@ def test_only_known_files_can_reach_the_database():
 
 
 def test_pipeline_control_and_main_never_touch_the_database():
-    for name in ("pipeline_control.py", "main.py"):
-        assert not _db_references(ROOT / name), name
+    for path in (ROOT / "main.py", CONTROL / "pipeline_control.py", CONTROL / "schedule_setup.py"):
+        assert not _db_references(path), path.name
 
 
 @pytest.mark.parametrize(

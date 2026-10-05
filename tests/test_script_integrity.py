@@ -11,10 +11,11 @@ import re
 import pandas as pd
 import pytest
 
-from _support import (ROOT, SCRIPT, SCRIPTS, SQL_DIR, TESTS, appended_dict_keys,
+from _support import (CONTROL, ROOT, SCRIPT, SCRIPTS, SQL_DIR, TESTS, appended_dict_keys,
                       bronze_schema, calls_to, load_definitions)
 
-PY_FILES = sorted([*ROOT.glob("*.py"), *SCRIPTS.glob("*.py"), *TESTS.glob("*.py")])
+PY_FILES = sorted([*ROOT.glob("*.py"), *SCRIPTS.glob("*.py"), *CONTROL.glob("*.py"),
+                   *TESTS.glob("*.py")])
 PY_FILES = [p for p in PY_FILES if p.name != "config.py"]
 
 DERIVED_05_COLUMNS = {"OBSERVATION_HOUR", "DATE_KEY", "DATA_QUALITY_FLAG", "SOURCE"}
@@ -52,14 +53,41 @@ def test_run_now_wraps_run_monthly():
 
 
 def test_pipeline_control_runs_point_at_existing_bat_files():
-    import pipeline_control
+    from control import pipeline_control
     for label, bat in pipeline_control.RUNS.values():
         assert bat.exists(), f"{label}: {bat} missing"
 
 
+def test_control_modules_resolve_the_project_root():
+    """control/ is one level down - every path must still point at the project folder."""
+    from control import pipeline_control, schedule_setup
+    assert pipeline_control.PROJECT_DIR == ROOT
+    assert schedule_setup.PROJECT_DIR == ROOT
+    assert pipeline_control.LOG_DIR == ROOT / "logs"
+    assert schedule_setup.BAT == ROOT / "run_monthly.bat" and schedule_setup.BAT.exists()
+    assert {bat for _, bat in pipeline_control.RUNS.values()} == {ROOT / "run_monthly.bat",
+                                                                  ROOT / "run_now.bat"}
+
+
+@pytest.mark.parametrize("command", [
+    ["main.py", "--help"],
+    [r"control\pipeline_control.py", "--help"],
+    [r"control\schedule_setup.py", "--help"],
+    [r"control\schedule_setup.py", "--dry-run"],      # prints the task XML, changes nothing
+], ids=lambda c: " ".join(c))
+def test_entry_points_start_from_the_project_folder(command):
+    import subprocess
+    import sys
+    result = subprocess.run([sys.executable, *command], cwd=ROOT, capture_output=True, text=True,
+                            stdin=subprocess.DEVNULL, timeout=60)
+    assert result.returncode == 0, result.stderr
+    if "--dry-run" in command:
+        assert f'/c "{ROOT / "run_monthly.bat"}"' in result.stdout
+
+
 def test_main_delegates_to_pipeline_control():
     import main
-    import pipeline_control
+    from control import pipeline_control
     assert main.main is pipeline_control.main
 
 

@@ -14,7 +14,7 @@ import uuid
 
 import pytest
 
-import pipeline_control as pc
+from control import pipeline_control as pc
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
 
@@ -252,7 +252,7 @@ def _task(state, next_run="Tue 2026-11-03 10:00", last_run=None, last_result=267
 
 
 def _status(monkeypatch, capsys, tasks=None, running=(), task_error=None):
-    import schedule_setup
+    from control import schedule_setup
     def find_tasks():
         if task_error:
             raise task_error
@@ -302,7 +302,7 @@ def test_status_warns_about_duplicate_schedules(monkeypatch, capsys):
 
 
 def test_status_survives_lookup_failures(monkeypatch, capsys):
-    import schedule_setup
+    from control import schedule_setup
     monkeypatch.setattr(schedule_setup, "find_tasks", lambda: (_ for _ in ()).throw(OSError("no ps")))
     def broken():
         raise OSError("no ps")

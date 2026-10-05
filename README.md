@@ -89,7 +89,7 @@ Don't recreate these files by running scripts 01–03. They decide which well us
 venv\Scripts\python.exe -m pytest
 ```
 
-You should see something like `255 passed, 13 skipped, 3 xfailed`. The 3 `xfailed` are known bugs and are expected (see [tests/README.md](tests/README.md)).
+You should see something like `261 passed, 13 skipped, 3 xfailed`. The 3 `xfailed` are known bugs and are expected (see [tests/README.md](tests/README.md)).
 
 **6. Do a first run (on the office network)**
 
@@ -259,8 +259,9 @@ Company database (wells)              Environment Canada (weather stations)
 
 | File | What it is |
 |---|---|
-| `main.py` | Opens the run/stop/schedule menu (the code is in `pipeline_control.py`) |
-| `schedule_setup.py` | Sets up, changes, pauses or removes the monthly scheduled task (option 5 in `main.py`) |
+| `main.py` | Opens the run/stop/schedule menu. Start here |
+| `control/pipeline_control.py` | The menu itself: runs, stops and status (option 1-4) |
+| `control/schedule_setup.py` | Sets up, changes, pauses or removes the monthly scheduled task (option 5 in `main.py`). `--show` views it without changing anything |
 | `run_monthly.bat` | Runs 04 → 05 → 06 and logs to `logs\`. This is what the schedule runs |
 | `run_now.bat` | Runs `run_monthly.bat` and keeps the window open. For double-clicking |
 | `config.example.py` | Template for `config.py` (database login, never committed) |
@@ -284,8 +285,8 @@ These have **already been run** on the production database. Don't run them again
 
 ```
 weather_db/
-├── main.py, pipeline_control.py   run/stop/schedule menu
-├── schedule_setup.py              monthly schedule setup
+├── main.py                        run/stop/schedule menu (start here)
+├── control/                       the menu code: pipeline_control.py, schedule_setup.py
 ├── run_monthly.bat, run_now.bat   the monthly run
 ├── config.py                      your database login (you create it; never committed)
 ├── requirements.txt

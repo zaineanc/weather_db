@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-import schedule_setup as ss
+from control import schedule_setup as ss
 
 NS = {"t": ss.TASK_NS}
 MONDAY_OCT_5 = datetime.date(2026, 10, 5)
@@ -225,7 +225,7 @@ def test_remove_needs_confirmation(monkeypatch, no_real_task_changes):
 
 
 def test_main_menu_offers_the_schedule():
-    import pipeline_control
+    from control import pipeline_control
     assert "5  Monthly schedule" in pipeline_control.MENU
 
 

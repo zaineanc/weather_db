@@ -3,10 +3,12 @@ schedule_setup.py - Set up, change, pause or remove the Windows scheduled task
 that runs the monthly pipeline (run_monthly.bat). No clicking through Task
 Scheduler needed.
 
-    venv\\Scripts\\python.exe main.py                    then option 5
-    venv\\Scripts\\python.exe schedule_setup.py          same menu on its own
-    venv\\Scripts\\python.exe schedule_setup.py --show   just show the current schedule
-    venv\\Scripts\\python.exe schedule_setup.py --dry-run  print the task definition, change nothing
+From the project folder:
+
+    venv\\Scripts\\python.exe main.py                                then option 5
+    venv\\Scripts\\python.exe main.py --schedule                     straight to this menu
+    venv\\Scripts\\python.exe control\\schedule_setup.py --show      just show the current schedule
+    venv\\Scripts\\python.exe control\\schedule_setup.py --dry-run   print the task definition, change nothing
 
 Default: first Tuesday of every month at 10:00 - during office hours (the
 database only accepts the office network), and clear of the long weekends
@@ -34,7 +36,11 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parents[1]   # this file lives in control/
+
+# Lets "python control\schedule_setup.py" import control.pipeline_control
+if str(PROJECT_DIR) not in sys.path:
+    sys.path.insert(0, str(PROJECT_DIR))
 BAT         = PROJECT_DIR / "run_monthly.bat"
 TASK_NAME   = "weather_db monthly"
 TASK_NS     = "http://schemas.microsoft.com/windows/2004/02/mit/task"
@@ -155,7 +161,7 @@ def build_task_xml(schedule: Schedule, user_id: str, today: datetime.date = None
     info = sub(task, "RegistrationInfo")
     sub(info, "Description", f"{schedule.describe()}. Runs run_monthly.bat (scripts 04-06), "
                              f"which writes to the production PowerbyChirality database. "
-                             f"Set up with schedule_setup.py.")
+                             f"Set up with control/schedule_setup.py (main.py option 5).")
 
     trigger = sub(sub(task, "Triggers"), "CalendarTrigger")
     start = datetime.datetime.combine(today + datetime.timedelta(days=1),
@@ -273,7 +279,7 @@ def register(xml: str) -> bool:
 # Prompts
 
 def _confirm(question: str) -> bool:
-    from pipeline_control import confirm
+    from control.pipeline_control import confirm
     return confirm(question)
 
 
@@ -523,7 +529,7 @@ MENU_ALIASES = {"setup": "1", "set up": "1", "change": "1", "pause": "2", "resum
 
 
 def menu() -> int:
-    from pipeline_control import guarded, normalize_choice
+    from control.pipeline_control import guarded, normalize_choice
     actions = {"1": setup, "2": lambda: set_enabled(False),
                "3": lambda: set_enabled(True), "4": remove}
     while True:
@@ -555,13 +561,13 @@ def main() -> int:
     if sys.platform != "win32":
         print("schedule_setup.py only runs on Windows.")
         return 1
-    from pipeline_control import guarded
+    from control.pipeline_control import guarded
     if args.dry_run:
         return guarded(lambda: setup(DEFAULT, dry_run=True))
     if args.show:
         return guarded(show)
 
-    from pipeline_control import acquire_single_instance
+    from control.pipeline_control import acquire_single_instance
     mutex = acquire_single_instance()  # same lock as main.py, held until exit
     if mutex is None:
         print("Pipeline control (main.py) is already open in another window - "

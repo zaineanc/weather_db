@@ -11,7 +11,7 @@
 :: Task Scheduler otherwise starts in C:\Windows\System32.
 ::
 :: Windows Task Scheduler setup: run main.py and choose option 5 (or run
-:: schedule_setup.py). It creates the task for you - by default the first
+:: control\schedule_setup.py). It creates the task for you - by default the first
 :: Tuesday of every month at 10:00, during office hours, because the database
 :: only accepts connections from the office network. The task's action is:
 ::   Program  : cmd.exe

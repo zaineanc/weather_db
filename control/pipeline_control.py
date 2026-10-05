@@ -9,7 +9,7 @@ pipeline_control.py - Start or stop the weather pipeline by hand.
                    (scheduled task): its timing and whether it's active,
                    paused or running now
   5. Schedule    - set up, change, pause or remove the monthly scheduled task
-                   (see schedule_setup.py)
+                   (see control/schedule_setup.py)
 
 Both runs execute 04 -> 05 -> 06, and 06 WRITES to the production
 PowerbyChirality database. Every run and every stop asks you to type "yes".
@@ -24,9 +24,10 @@ Safeguards:
     .bat file. A scheduled run under a different Windows account may not be
     visible to this check.
 
-Usage (from the project folder):
-    venv\\Scripts\\python.exe pipeline_control.py             menu
-    venv\\Scripts\\python.exe pipeline_control.py --status    (or --monthly, --manual, --stop, --schedule)
+Usage (from the project folder) - normally through main.py:
+    venv\\Scripts\\python.exe main.py                        menu
+    venv\\Scripts\\python.exe main.py --status               (or --monthly, --manual, --stop, --schedule)
+    venv\\Scripts\\python.exe control\\pipeline_control.py    also works
 
 Standard library only. Windows only.
 """
@@ -42,7 +43,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parents[1]   # this file lives in control/
+
+# Lets "python control\pipeline_control.py" import control.schedule_setup
+if str(PROJECT_DIR) not in sys.path:
+    sys.path.insert(0, str(PROJECT_DIR))
 LOG_DIR     = PROJECT_DIR / "logs"
 
 RUNS = {
@@ -303,7 +308,7 @@ def stop_pipeline() -> int:
 
 def _print_automation() -> None:
     """The scheduled task: what it runs on, and whether it's paused, running or waiting."""
-    import schedule_setup
+    from control import schedule_setup
     pad = " " * 13
     try:
         tasks = schedule_setup.find_tasks()
@@ -354,7 +359,7 @@ Weather pipeline control  ({project})
 
 
 def schedule_menu() -> int:
-    import schedule_setup
+    from control import schedule_setup
     return schedule_setup.menu()
 
 

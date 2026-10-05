@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT    = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
+CONTROL = ROOT / "control"
 SQL_DIR = ROOT / "sql"
 TESTS   = ROOT / "tests"
 CLEANED = ROOT / "data" / "cleaned"
@@ -30,7 +31,7 @@ SCRIPT = {
     "06": SCRIPTS / "06_load_to_ssms.py",
 }
 
-# Lets tests import pipeline_control / main from the project root
+# Lets tests import main and the control package from the project root
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
