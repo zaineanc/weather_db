@@ -2,13 +2,30 @@
 
 Matches each of Chirality's wells to its nearest usable Environment Canada weather station, downloads that station's hourly weather history, and loads it into the `PowerbyChirality` SQL Server database, where a Power BI dashboard reads it.
 
+`PowerbyChirality` is the database behind the **Allied Energy PowerPage Report and its dashboards**, so other reports depend on it too.
+
 **Start here:**
 
+- New to the project (e.g. an intern taking it over)? Read [New to this project?](#new-to-this-project) first.
 - Setting up on a new computer? Go to [Setting up a new computer](#setting-up-a-new-computer).
 - Want to run, stop or check the pipeline? Go to [Day-to-day use](#day-to-day-use).
 - Something went wrong? Go to [Troubleshooting](#troubleshooting).
 
-> **The database is live production.** The dashboard reads from it, and some of its weather history exists nowhere else. Never re-run the setup SQL scripts or scripts 01–03 unless you mean to. The sections below explain why.
+> **The database is live production.** The Allied Energy PowerPage Report and its dashboards read from it, and some of its weather history exists nowhere else. Never re-run the setup SQL scripts or scripts 01–03 unless you mean to. The sections below explain why.
+
+---
+
+## New to this project?
+
+If you're picking this project up, for example as an intern:
+
+1. **Get database access first.** Ask **Laura, Jaco, Zaine or Parnian** for credentials to the `PowerbyChirality` SQL Server database. You need them for `config.py` (setup step 3), and they're the same login you use in SSMS.
+   - Keep the credentials private. Put them only in `config.py`, never in chat, email, screenshots or committed files.
+   - Ask the same people if you're unsure whether something is safe to run against the database.
+2. **Know what the database supports.** `PowerbyChirality` backs the Allied Energy PowerPage Report and its dashboards. A mistake there is visible to everyone who uses those reports, not just this project.
+3. **Set up your computer:** follow [Setting up a new computer](#setting-up-a-new-computer).
+4. **Learn the day-to-day:** read [Day-to-day use](#day-to-day-use). Most months, the only job is checking that the scheduled run succeeded.
+5. **Before changing anything that writes to the database** (script 06, the `.bat` files, anything in `sql/`, or re-running 01–03), talk to one of the people above.
 
 ---
 
@@ -23,7 +40,7 @@ This takes about 15 minutes. You **don't** create any tables: the database alrea
 | Windows 10 or 11 | The pipeline uses `.bat` files and Task Scheduler | — |
 | Python 3.13 | Runs the scripts | `py -3.13 --version` |
 | ODBC Driver 18 for SQL Server | Lets Python talk to the database | PowerShell: `Get-OdbcDriver -Name "ODBC Driver 18 for SQL Server"` |
-| A database login | Goes in `config.py` | Ask Jaco for the SSMS login |
+| Credentials for the `PowerbyChirality` database | Go in `config.py` | Ask Laura, Jaco, Zaine or Parnian |
 | The office network | The database only accepts connections from the office | — |
 | A copy of `data\cleaned\` | Holds the well-to-station matches (not in git) | Copy it from the computer that runs the pipeline now |
 
@@ -55,7 +72,7 @@ venv\Scripts\python.exe -m pip install -r requirements.txt
 copy config.example.py config.py
 ```
 
-Open `config.py` and fill in `USERNAME` and `PASSWORD`. Git ignores this file, so it never gets committed. Don't put the password anywhere else.
+Open `config.py` and fill in `USERNAME` and `PASSWORD` with the `PowerbyChirality` credentials. If you don't have them yet, ask Laura, Jaco, Zaine or Parnian. Git ignores this file, so it never gets committed. Don't put the password anywhere else.
 
 **4. Copy the data folder**
 
@@ -271,7 +288,7 @@ weather_db/
 | `ModuleNotFoundError: No module named 'config'` | No `config.py` | Do [step 3](#steps) |
 | `Data source name not found` / `IM002` | ODBC Driver 18 isn't installed | Install it (see [What you need first](#what-you-need-first)) |
 | `Login timeout expired` or `Cannot open server` | You're not on the office network | Connect at the office and run again |
-| `Login failed for user` | Wrong username or password in `config.py` | Fix `config.py` |
+| `Login failed for user` | Wrong username or password in `config.py` | Fix `config.py`. If you still can't log in, ask Laura, Jaco, Zaine or Parnian to confirm your credentials |
 | `stations_to_download.csv not found - run 03_proximity_match.py first` | `data\cleaned\` wasn't copied | Do [step 4](#steps). Don't run 03 |
 | `Pipeline control ... is already open in another window` | `main.py` is open somewhere else | Use or close that window |
 | `A pipeline is already running` | A run (maybe the scheduled one) is in progress | Wait, or use Stop |
@@ -289,3 +306,16 @@ Only for an **empty** database, never `PowerbyChirality`.
 3. Run scripts `01` through `06` in order.
 4. In SSMS, run `sql/04_create_fact_view.sql`.
 5. Schedule the monthly run ([step 7](#steps)).
+
+---
+
+## Contributors
+
+**Current contributor**
+
+- Zaine Ancheta
+
+**Past contributors**
+
+- Aimen Zahid
+

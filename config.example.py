@@ -2,7 +2,11 @@
 config.example.py - template for config.py (database connection settings).
 
 1. Copy this file to config.py in the same folder:   copy config.example.py config.py
-2. Open config.py and fill in USERNAME and PASSWORD (ask Jaco for the SSMS login).
+2. Open config.py and fill in USERNAME and PASSWORD with your credentials for
+   the PowerbyChirality SQL Server database. If you don't have them, ask
+   Laura, Jaco, Zaine or Parnian.
+
+PowerbyChirality backs the Allied Energy PowerPage Report and its dashboards.
 
 config.py is gitignored. Never commit it, and never paste the password
 anywhere else (chat, logs, other files).

@@ -3,8 +3,9 @@
 ## PRODUCTION DATABASE - READ THIS FIRST
 
 The `PowerbyChirality` Azure SQL database (`powerbychirality.database.windows.net`)
-is **live production**. It holds years of weather history and feeds a deployed
-Power BI dashboard through `weather.VW_FACT_WEATHER_DAILY`. Some of that history
+is **live production**. It backs the Allied Energy PowerPage Report and its
+dashboards. This project's part of it holds years of weather history and feeds
+a deployed Power BI dashboard through `weather.VW_FACT_WEATHER_DAILY`. Some of that history
 exists nowhere else: ECCC has deleted the source files for stations that left
 its inventory, so `bronze.*` is the only remaining copy.
 
@@ -119,7 +120,10 @@ you found. README.md "Setting up a new computer" is the user-facing version.
    is broken (e.g. copied from another computer), ask before deleting it.
 4. **config.py.** If it's missing, run `copy config.example.py config.py`.
    Then ask the user to open `config.py` and type `USERNAME` and `PASSWORD`
-   in themselves (from Jaco).
+   in themselves.
+   - If they don't have credentials for the `PowerbyChirality` database (e.g.
+     an intern new to the project), tell them to ask Laura, Jaco, Zaine or
+     Parnian. Don't suggest any other way to get access.
    - Never ask for the password in chat, and never write it into any file.
    - Never read `config.py` back or print it.
    - Never put real values in `config.example.py`. It's committed, and a test
