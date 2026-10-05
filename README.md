@@ -1,19 +1,173 @@
 # weather_db
 
-This project connects Chirality's wells to nearby weather stations, downloads the hourly weather history for those stations, and loads everything into SQL Server so it can be used in Power BI.
+Matches each of Chirality's wells to its nearest usable Environment Canada weather station, downloads that station's hourly weather history, and loads it into the `PowerbyChirality` SQL Server database, where a Power BI dashboard reads it.
 
-In short: every well gets matched to its closest usable weather station, and every hour of weather data for that station (temperature, wind, humidity, pressure, and more) becomes available for reporting alongside that well.
+**Start here:**
 
-## How it works, in plain terms
+- Setting up on a new computer? Go to [Setting up a new computer](#setting-up-a-new-computer).
+- Want to run, stop or check the pipeline? Go to [Day-to-day use](#day-to-day-use).
+- Something went wrong? Go to [Troubleshooting](#troubleshooting).
+
+> **The database is live production.** The dashboard reads from it, and some of its weather history exists nowhere else. Never re-run the setup SQL scripts or scripts 01–03 unless you mean to. The sections below explain why.
+
+---
+
+## Setting up a new computer
+
+This takes about 15 minutes. You **don't** create any tables: the database already exists, and this only sets up your computer to run the pipeline.
+
+### What you need first
+
+| You need | Why | How to check |
+|---|---|---|
+| Windows 10 or 11 | The pipeline uses `.bat` files and Task Scheduler | — |
+| Python 3.13 | Runs the scripts | `py -3.13 --version` |
+| ODBC Driver 18 for SQL Server | Lets Python talk to the database | PowerShell: `Get-OdbcDriver -Name "ODBC Driver 18 for SQL Server"` |
+| A database login | Goes in `config.py` | Ask Jaco for the SSMS login |
+| The office network | The database only accepts connections from the office | — |
+| A copy of `data\cleaned\` | Holds the well-to-station matches (not in git) | Copy it from the computer that runs the pipeline now |
+
+If something is missing:
+- **Python:** install Python 3.13 (64-bit) from python.org and tick "Add python.exe to PATH".
+- **ODBC Driver 18:** install "ODBC Driver 18 for SQL Server" from Microsoft. This needs admin rights.
+
+### Steps
+
+Run these in a terminal (Command Prompt or PowerShell).
+
+**1. Get the code**
+
+```
+git clone https://github.com/zaineanc/weather_db.git
+cd weather_db
+```
+
+**2. Create the Python environment**
+
+```
+py -3.13 -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+**3. Add your database login**
+
+```
+copy config.example.py config.py
+```
+
+Open `config.py` and fill in `USERNAME` and `PASSWORD`. Git ignores this file, so it never gets committed. Don't put the password anywhere else.
+
+**4. Copy the data folder**
+
+From the computer that runs the pipeline now, copy these into the same places in your project folder:
+
+- `data\cleaned\` (**required**)
+- `data\raw\observations\` (recommended; without it the first run downloads every year again from Environment Canada)
+
+Don't recreate these files by running scripts 01–03. They decide which well uses which station. A fresh match can come out differently, and the next load then permanently removes the old matches' history from the dashboard. See [When wells change](#when-wells-change-re-running-01-03).
+
+**5. Check the setup**
+
+```
+venv\Scripts\python.exe -m pytest
+```
+
+You should see something like `145 passed, 13 skipped, 3 xfailed`. The 3 `xfailed` are known bugs and are expected (see [tests/README.md](tests/README.md)).
+
+**6. Do a first run (on the office network)**
+
+```
+venv\Scripts\python.exe main.py
+```
+
+Choose **2** (Manual run) and type `yes`. It usually takes about a minute and ends with "Pipeline finished OK". The details are in `logs\run_YYYYMMDD.log`.
+
+**7. Schedule the monthly run**
+
+Only **one** computer should run the schedule. If another computer already has the task, disable it there first.
+
+1. Open **Task Scheduler**, then **Create Task** (not "Create Basic Task"). Name it `weather_db monthly`.
+2. **Triggers**, then **New**: Monthly, all months, day `1`, start `2:00 AM`.
+3. **Actions**, then **New**: "Start a program".
+   - Program: `cmd.exe`
+   - Arguments: `/c "C:\full\path\to\weather_db\run_monthly.bat"`
+4. **Conditions**:
+   - Tick "Wake the computer to run this task".
+   - On a laptop, untick "Start the task only if the computer is on AC power".
+5. **Settings**: tick "Run task as soon as possible after a scheduled start is missed".
+6. **General**:
+   - "Run only when user is logged on" lets `main.py` see and stop the scheduled run.
+   - "Run whether user is logged on or not" also runs when nobody is logged in, but `main.py` may not be able to see that run.
+
+The computer has to be on and on the office network at 2:00 AM on the 1st. If a run is missed, use a Manual run.
+
+---
+
+## Day-to-day use
+
+### Run or stop the pipeline by hand
+
+```
+venv\Scripts\python.exe main.py
+```
+
+| Option | What it does |
+|---|---|
+| 1 Monthly run | Runs `run_monthly.bat`, exactly what the schedule runs |
+| 2 Manual run | Same run, plus a pass/fail summary and "press any key" at the end |
+| 3 Stop | Stops a running pipeline, including one started by the schedule or by double-clicking a `.bat` |
+| 4 Status | Shows whether a pipeline is running, and the latest log |
+
+- **It always asks first.** Every run and stop asks you to type `yes`, because the run writes to the production database.
+- **Ctrl+C asks before stopping.** During a run, Ctrl+C asks whether to stop it. Stopping is safe: the next run finishes the job.
+- **One window at a time.** Only one copy of `main.py` can be open, and it won't start a run while another is going.
+- **Shortcuts:** `--monthly`, `--manual`, `--stop` or `--status` skip the menu. They still ask you to confirm.
+
+Double-clicking `run_now.bat` also works. It does the same as option 2, without the safety checks.
+
+### Check that everything is healthy
+
+| When | Run |
+|---|---|
+| After editing code | `venv\Scripts\python.exe -m pytest -m "not data and not slow"` |
+| After a monthly run | `venv\Scripts\python.exe -m pytest tests\test_local_data.py` |
+| Now and then (checks Environment Canada for changes) | `venv\Scripts\python.exe -m pytest --network` |
+| The dashboard looks wrong (office network, read-only) | `venv\Scripts\python.exe -m pytest --db` |
+
+More detail is in [tests/README.md](tests/README.md).
+
+### Where to look
+
+- `logs\run_YYYYMMDD.log`: one file per day. Every run that day is added to it.
+- `data\raw\observations\download_failures.log`: weather files that didn't download on the last run.
+
+---
+
+## When wells change (re-running 01-03)
+
+The monthly run only refreshes weather data. New wells don't get weather until scripts 01–03 are re-run. Re-running them is risky:
+
+- **Moved wells lose history.** 03 re-matches **every** well, not just new ones. A well that moves to a different station loses its old station's history from the dashboard.
+- **Dropped stations lose everything.** A station that no longer serves any well has all of its history removed from the reporting tables.
+- **Bronze still has the data.** The raw history stays in the `bronze` tables, but the dashboard no longer shows it.
+
+If you need to do it:
+
+1. Back up `data\cleaned\` (copy the folder somewhere safe).
+2. Run 01, 02 and 03 by hand, on the office network, in that order. Use `venv\Scripts\python.exe scripts\01_extract_wells_from_db.py`, and the same for 02 and 03.
+3. Compare the new `data\cleaned\station_asset_map.csv` with your backup. Look for wells whose `STATION_ID` changed.
+4. If the changes look right, do a run with `main.py`. If not, put the backup back.
+
+---
+
+## How it works
 
 1. We pull the list of wells from the company database.
 2. We pull the list of Canadian weather stations from Environment Canada.
 3. We match each well to the nearest weather station that actually has good data.
 4. We download the hourly weather history for just the stations we need.
 5. We clean that data up and load it into SQL Server.
-6. Power BI reads from a single view in SQL Server that has everything already combined and summarized by day.
-
-Here is the same flow as a diagram:
+6. Power BI reads one view in SQL Server that has everything combined and summarized by day.
 
 ```
 Company database (wells)              Environment Canada (weather stations)
@@ -24,145 +178,114 @@ Company database (wells)              Environment Canada (weather stations)
         +--------------------+--------------------+
                              |
                              v
-                  Match each well to its
-                  nearest usable station
+                  Match each well to its        (01-03: one-time,
+                  nearest usable station          only when wells change)
                              |
                              v
                   station_asset_map.csv
                   stations_to_download.csv
                              |
                              v
-                  Download hourly weather
-                  data for those stations
+                  Download hourly weather       (04-06: every month,
+                  data for those stations         run_monthly.bat)
                              |
                              v
-                  Clean and combine it into
-                  one file
+                  Clean and combine it into one file
                              |
                              v
-                  Load everything into SQL Server
-                  (bronze tables, then cleaned-up
-                  tables for reporting)
+                  Load into SQL Server (bronze tables,
+                  then the reporting tables)
                              |
                              v
-                  One summary view, ready for
-                  Power BI
+                  weather.VW_FACT_WEATHER_DAILY -> Power BI
 ```
 
-## Where the data comes from
+**Wells** come from the `dbo._PbC_WellHierarchy` table in the same database the pipeline writes to. We keep only wells and injection wells, since things like batteries and treaters don't have their own drilling location. Each well's UWI (a standard Canadian well identifier) gives its location, which we convert to latitude and longitude.
 
-**Wells** come from the `dbo._PbC_WellHierarchy` table in the company's Azure SQL database (the same database this pipeline writes into, called `PowerbyChirality`). We only keep real wells and injection wells, not things like batteries or treaters, since those don't have their own drilling location. Each well has a UWI (a standard Canadian well identifier) that tells us exactly where it was drilled, and we convert that into a latitude and longitude.
+**Weather data** comes from Environment and Climate Change Canada's public MSC Datamart. It provides the station list and each station's hourly readings, which we keep from 2021 onward.
 
-**Weather data** comes from Environment and Climate Change Canada's public data source (called the MSC Datamart). This gives us both the list of weather stations across Canada and the hourly weather readings for each one, going back to 2021.
+---
 
-## The Python scripts
+## Reference
 
-These live in the `scripts/` folder and are numbered in the order they run.
+### Pipeline scripts (`scripts/`)
 
-### 01_extract_wells_from_db.py
+| Script | What it does | Reads | Writes | Database |
+|---|---|---|---|---|
+| `01_extract_wells_from_db.py` | Gets the well list and converts each UWI to lat/lon | `dbo._PbC_WellHierarchy` | `data/cleaned/well_locations.csv` | reads |
+| `02_clean_stations.py` | Downloads the station list. Keeps AB/SK stations with enough hourly data, tiered FULL (2021–2026) or PARTIAL (2021–2024) | Environment Canada | `data/cleaned/dim_weather_station.csv` | — |
+| `03_proximity_match.py` | Matches each well to its nearest station that really has data | the two CSVs above | `station_asset_map.csv`, `stations_to_download.csv` | — |
+| `04_download_observations.py` | Downloads one file per station per year. Skips finished past years | `stations_to_download.csv` | `data/raw/observations/` | — |
+| `05_clean_observations.py` | Combines the raw files into one clean file | `data/raw/observations/` | `data/cleaned/fact_weather_observations.csv` | — |
+| `06_load_to_ssms.py` | Loads the CSVs into `bronze` (never twice), then runs the three stored procedures that update the reporting tables | the cleaned CSVs | bronze and `weather` tables | **writes** |
 
-Pulls the well list from the database and works out the latitude and longitude of every well from its UWI.
+### Other files
 
-- Reads from: `dbo._PbC_WellHierarchy`
-- Writes to: `data/cleaned/well_locations.csv`
+| File | What it is |
+|---|---|
+| `main.py` | Opens the run/stop menu (the code is in `pipeline_control.py`) |
+| `run_monthly.bat` | Runs 04 → 05 → 06 and logs to `logs\`. This is what the schedule runs |
+| `run_now.bat` | Runs `run_monthly.bat` and keeps the window open. For double-clicking |
+| `config.example.py` | Template for `config.py` (database login, never committed) |
+| `requirements.txt` | Python packages for the venv |
+| `tests/` | Non-destructive checks. See [tests/README.md](tests/README.md) |
 
-### 02_clean_stations.py
+### SQL scripts (`sql/`)
 
-Downloads the current list of Environment Canada weather stations and narrows it down to stations in Alberta and Saskatchewan that have enough years of hourly data to be useful. Stations are marked as either having full coverage (2021 through 2026) or partial coverage (2021 through 2024), so we have a fallback if the best station isn't close enough.
+These have **already been run** on the production database. Don't run them again there: `02` would fail, `03` would replace the live stored procedures, and the dated scripts change data.
 
-- Reads from: Environment Canada (downloaded live)
-- Writes to: `data/cleaned/dim_weather_station.csv`
+| Script | What it set up |
+|---|---|
+| `01_create_bronze_tables.sql` | The `bronze` tables, where raw data lands. Rows are only ever added |
+| `02_create_analytics_tables.sql` | The `weather` reporting tables |
+| `03_create_stored_procedures.sql` | The three procedures 06 runs to move data from bronze into the reporting tables |
+| `04_create_fact_view.sql` | `weather.VW_FACT_WEATHER_DAILY`, the view Power BI reads (one row per well per day) |
+| `test_queries_*.sql`, `verify_*.sql` | Read-only checks |
+| other dated scripts | One-off cleanups and migrations, kept as a record |
 
-### 03_proximity_match.py
-
-For every well, finds the closest weather station that we've confirmed actually has usable data. If the closest full-coverage station is too far away, it will also check partial-coverage stations and use whichever one is actually closer.
-
-- Reads from: `well_locations.csv`, `dim_weather_station.csv`
-- Writes to: `station_asset_map.csv` (which well goes with which station) and `stations_to_download.csv` (the short list of stations we actually need)
-
-### 04_download_observations.py
-
-Downloads the hourly weather history, one file per station per year, for only the stations we actually need. It skips files it already has for past years, but always re-downloads the current year so it stays up to date.
-
-- Reads from: `stations_to_download.csv`
-- Writes to: `data/raw/observations/`
-
-### 05_clean_observations.py
-
-Takes all those raw weather files and combines them into one clean file, with easier to understand column names and a few helpful extra columns (like the date and hour of each reading).
-
-- Reads from: `data/raw/observations/`
-- Writes to: `data/cleaned/fact_weather_observations.csv`
-
-### 06_load_to_ssms.py
-
-Loads everything into SQL Server. First it loads the raw, cleaned CSV files into a set of "bronze" tables (nothing is thrown away here, and the script is careful never to load the same row twice). Then it runs three stored procedures in SQL Server that take that raw data and turn it into the tidy tables Power BI actually uses.
-
-- Reads from: the cleaned CSV files
-- Writes to: SQL Server (bronze tables, then the reporting tables)
-
-## Running the pipeline
-
-**Setting it up for the first time**, run everything in this order:
+### Folder layout
 
 ```
-01 -> 02 -> 03 -> 04 -> 05 -> 06
+weather_db/
+├── main.py, pipeline_control.py   run/stop menu
+├── run_monthly.bat, run_now.bat   the monthly run
+├── config.py                      your database login (you create it; never committed)
+├── requirements.txt
+├── scripts/                       pipeline steps 01-06
+├── sql/                           database setup and one-off scripts
+├── tests/                         checks (pytest)
+├── data/                          not in git
+│   ├── cleaned/                   well/station matches and the cleaned observations
+│   └── raw/observations/          downloaded ECCC files, one folder per station
+├── logs/                          run logs (not in git)
+└── venv/                          Python environment (not in git)
 ```
 
-**Every month**, only a smaller part needs to run again, since the list of wells rarely changes but the weather data does. This is automated by `run_monthly.bat`, which runs:
+---
 
-```
-04 -> 05 -> 06
-```
+## Troubleshooting
 
-This is scheduled through Windows Task Scheduler to run automatically on the 1st of every month at 2:00 AM.
+| You see | Likely cause | Fix |
+|---|---|---|
+| `FAILED: venv Python not found` in the log | The venv is missing or was moved | Do [step 2](#steps) |
+| `ModuleNotFoundError: No module named 'config'` | No `config.py` | Do [step 3](#steps) |
+| `Data source name not found` / `IM002` | ODBC Driver 18 isn't installed | Install it (see [What you need first](#what-you-need-first)) |
+| `Login timeout expired` or `Cannot open server` | You're not on the office network | Connect at the office and run again |
+| `Login failed for user` | Wrong username or password in `config.py` | Fix `config.py` |
+| `stations_to_download.csv not found - run 03_proximity_match.py first` | `data\cleaned\` wasn't copied | Do [step 4](#steps). Don't run 03 |
+| `Pipeline control ... is already open in another window` | `main.py` is open somewhere else | Use or close that window |
+| `A pipeline is already running` | A run (maybe the scheduled one) is in progress | Wait, or use Stop |
+| Run log shows download failures | Environment Canada was briefly unavailable | Run again later. Check `download_failures.log` |
+| The monthly run didn't happen | The computer was off, asleep or off the office network | Do a Manual run. Check the [schedule settings](#steps) |
 
-You only need to re-run scripts 01 through 03 if wells are added, retired, or reassigned to a different cost centre.
+---
 
-**Running or stopping it by hand**: `main.py` opens a small menu (the code lives in `pipeline_control.py`, which you can also run directly):
+## Building a brand-new database (rare)
 
-```
-venv\Scripts\python.exe main.py
-```
+Only for an **empty** database, never `PowerbyChirality`.
 
-- **Monthly run** runs `run_monthly.bat`, exactly what the scheduled task runs.
-- **Manual run** runs `run_now.bat`: the same run, plus a pass/fail summary at the end.
-- **Stop** stops a pipeline that is already running, even one started by the scheduled task or by double-clicking a `.bat` file.
-- **Status** shows whether a pipeline is running.
-
-Every run and every stop asks you to type `yes` first, because the run writes to the production database. While a run is going, press Ctrl+C to be asked whether to stop it. Only one copy of the script can be open at a time, and it refuses to start a run while another pipeline is already running. You can skip the menu with `--monthly`, `--manual`, `--stop` or `--status`; it still asks you to confirm.
-
-## The SQL scripts
-
-These live in the `sql/` folder. The four numbered scripts (01 through 04) set up everything the pipeline needs and only need to be run once, in order, before the pipeline's first run.
-
-### 01_create_bronze_tables.sql
-
-Sets up the "bronze" area of the database. This is where raw data lands first, exactly as it came in, with nothing removed. Data is never deleted here, only added to.
-
-### 02_create_analytics_tables.sql
-
-Sets up the tidy, reporting-friendly tables that Power BI actually reads from. These only keep the columns that matter for reporting.
-
-### 03_create_stored_procedures.sql
-
-Sets up three stored procedures that take the raw bronze data and turn it into clean rows in the reporting tables, making sure nothing gets duplicated along the way.
-
-### 04_create_fact_view.sql
-
-Creates the one view that Power BI connects to. It combines the weather data, the station information, and the well information into a single table with one row per well per day, including daily high and low temperatures, average wind speed, and a couple of other useful summaries. This should always be run last, after the tables above have been created and loaded with data at least once.
-
-There are also a few one-off scripts in this folder (with a date in their name) that were used for specific cleanup or migration jobs. They are not part of the regular setup and are kept only as a record of what was done and why.
-
-## Tests
-
-The `tests/` folder holds non-destructive checks for the scripts, the batch files, the local data and the data sources. Run `venv\Scripts\python.exe -m pytest` for the offline checks, and add `--network` (ECCC) or `--db` (read-only production checks). See [tests/README.md](tests/README.md).
-
-## Setting up from scratch
-
-1. Create a `config.py` file in the project folder with your database connection details. This file is never committed to version control since it holds a password. Ask Jaco for SSMS login credentials
-2. Set up the Python virtual environment in the `venv/` folder and install the required packages.
-3. Run the SQL setup scripts in order: `sql/01`, then `sql/02`, then `sql/03`.
-4. Run the Python scripts in order: `01` through `06`.
-5. Run `sql/04_create_fact_view.sql`.
-6. Schedule `run_monthly.bat` in Windows Task Scheduler so the pipeline keeps itself up to date automatically.
+1. Point `config.py` at the new database.
+2. In SSMS, run `sql/01`, `sql/02`, then `sql/03`.
+3. Run scripts `01` through `06` in order.
+4. In SSMS, run `sql/04_create_fact_view.sql`.
+5. Schedule the monthly run ([step 7](#steps)).

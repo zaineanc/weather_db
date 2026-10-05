@@ -26,8 +26,7 @@ its inventory, so `bronze.*` is the only remaining copy.
      `sql/verify_*.sql`, and `pytest --db` (`tests/test_db_readonly.py`).
    - **Write (Claude never runs these):** `scripts/06_load_to_ssms.py`,
      `run_monthly.bat`, `run_now.bat`, `main.py`, `pipeline_control.py`, the
-     scheduled task, and every other file
-     under `sql/`.
+     scheduled task, and every other file under `sql/`.
    - Any code that imports `config` / `CONN_STRING`, or uses `pyodbc`,
      `sqlalchemy`, `sqlcmd`, `Invoke-Sqlcmd`, `az sql`, SQLTools or SSMS, is
      database access. Classify it as a read or a write before doing anything.
@@ -87,18 +86,78 @@ same care applies:
 - Scripts 02, 04 and 05: they only talk to ECCC (`dd.weather.gc.ca`) and
   local files. Test them in a scratchpad copy of the folder structure, since
   they use relative `data/` paths.
-- Testing `run_monthly.bat` / `run_now.bat` / `main.py` /
-  `pipeline_control.py` in a scratchpad copy with **stub**
-  scripts in place of the real ones, never with the real 06.
+- Testing `run_monthly.bat` / `run_now.bat` / `main.py` / `pipeline_control.py`
+  in a scratchpad copy with **stub** scripts in place of the real ones, never
+  with the real 06.
 - The test suite **without `--db`**: `venv\Scripts\python.exe -m pytest`
   (offline) and `pytest --network` (adds read-only ECCC requests). Pass
   `--basetemp` pointing into the scratchpad. `--db` is a database read and needs
   permission like any other.
 
+## First-time setup on a new computer
+
+You are probably helping with a first build if `venv\` or `config.py` is
+missing, or `data\cleaned\` is empty. The production database already exists:
+setup never creates tables, runs SQL or touches the database. Work through
+these steps in order, check each one before moving on, and tell the user what
+you found. README.md "Setting up a new computer" is the user-facing version.
+
+1. **Python 3.13.** Run `py -3.13 --version`. If that fails, ask the user to
+   install Python 3.13 (64-bit) from python.org with "Add python.exe to PATH"
+   ticked, then reopen the terminal. Don't install system software yourself.
+2. **ODBC Driver 18.** In PowerShell:
+   `Get-OdbcDriver -Name "ODBC Driver 18 for SQL Server"`. If nothing comes
+   back, the user installs "ODBC Driver 18 for SQL Server" from Microsoft
+   (needs admin). Only 01 and 06 need it, so setup can carry on without it.
+3. **venv.** From the project root:
+   ```
+   py -3.13 -m venv venv
+   venv\Scripts\python.exe -m pip install -r requirements.txt
+   venv\Scripts\python.exe -m pip check
+   ```
+   Install into the venv only, never globally. If a `venv\` already exists but
+   is broken (e.g. copied from another computer), ask before deleting it.
+4. **config.py.** If it's missing, run `copy config.example.py config.py`.
+   Then ask the user to open `config.py` and type `USERNAME` and `PASSWORD`
+   in themselves (from Jaco).
+   - Never ask for the password in chat, and never write it into any file.
+   - Never read `config.py` back or print it.
+   - Never put real values in `config.example.py`. It's committed, and a test
+     checks that it stays blank.
+   - Don't "test the connection". That is a database read, which needs
+     permission under rule 1.
+5. **Data files.** `data\` is gitignored, so a fresh clone has none. Check
+   `data\cleaned\` for `well_locations.csv`, `dim_weather_station.csv`,
+   `station_asset_map.csv` and `stations_to_download.csv`. 05 rebuilds
+   `fact_weather_observations.csv`.
+   - If they're missing, ask the user to copy `data\cleaned\` from the computer
+     that runs the pipeline now, plus `data\raw\observations\` if they can.
+   - **Never run 01-03 to regenerate them.** A fresh match can reassign wells,
+     and the next 06 run then hard-deletes history (see above).
+   - Without `data\raw\observations\`, the first run re-downloads everything
+     from ECCC, which is fine.
+6. **Check.** Run `venv\Scripts\python.exe -m pytest --basetemp <scratchpad>\pytest`.
+   Add `--network` if the user wants the ECCC checks too.
+   - Expect everything to pass except 3 xfail, which are known bugs (see
+     tests/README.md).
+   - Data tests skip until step 5 is done.
+   - Never add `--db` without permission.
+7. **First run and scheduling are the user's to do.**
+   - First run: tell the user to run `venv\Scripts\python.exe main.py` on the
+     office network and choose Manual run. It writes to production, so never
+     run it yourself.
+   - Scheduling: point the user to step 7 of README.md. Don't create or change
+     the scheduled task yourself.
+   - Remind them that only one computer should have the task enabled.
+
+Don't commit anything during setup unless the user asks.
+
 ## Secrets
 
 - `config.py` holds the database password. It is gitignored. Never commit it,
   print its values, or paste them into chat, logs or artifacts.
+  `config.example.py` is its committed template and must keep blank
+  credentials.
 - `.vscode/settings.json` also contains that password and is tracked in git.
   Don't copy it anywhere else.
 
@@ -110,6 +169,14 @@ same care applies:
 - Never run 01-03, or plan to run them, unless the user asks for it in that
   conversation. There is no pending plan to re-run them.
 - The database only accepts connections from the office network (Azure firewall).
-- Run scripts from the project root with `venv\Scripts\python.exe` (pandas 3.x).
+- Run scripts from the project root with `venv\Scripts\python.exe` (Python
+  3.13, pandas 3.x; packages pinned in `requirements.txt`).
 - Bronze (`bronze.*`) is append-only; `weather.*` is the analytics layer that
   Power BI reads.
+- `main.py` opens the run/stop menu in `pipeline_control.py`, which wraps
+  `run_monthly.bat` / `run_now.bat`. The scheduled task calls
+  `run_monthly.bat` directly.
+- `tests/` is a pytest suite (see tests/README.md). Known bugs are kept as
+  `xfail(strict=True)` tests: the mirrored LSD columns in 01, 03 caching
+  network errors as "not found", and 06 reading the `NULL` quality flag as
+  missing. Fixing any of these changes 01/03/06, so the rules above apply.

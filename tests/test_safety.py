@@ -21,8 +21,9 @@ DB_ACCESS_ALLOWED = {SCRIPT["01"], SCRIPT["06"], TESTS / "test_db_readonly.py"}
 
 
 def _python_files():
+    """Code files to scan. config.example.py only defines the template's CONN_STRING."""
     files = [*ROOT.glob("*.py"), *(ROOT / "scripts").glob("*.py"), *TESTS.glob("*.py")]
-    return [f for f in files if f.name != "config.py"]
+    return [f for f in files if f.name not in ("config.py", "config.example.py")]
 
 
 def _db_references(path):
@@ -90,6 +91,17 @@ def test_read_only_guard_allows_selects(sql):
 def test_read_only_guard_rejects_writes(sql):
     with pytest.raises(ValueError):
         assert_read_only(sql)
+
+
+def test_config_template_has_no_credentials():
+    """config.example.py is committed, so its login fields must stay blank."""
+    tree = ast.parse((ROOT / "config.example.py").read_text(encoding="utf-8"))
+    values = {node.targets[0].id: node.value for node in tree.body
+              if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
+    for name in ("USERNAME", "PASSWORD"):
+        assert isinstance(values[name], ast.Constant) and values[name].value == "", \
+            f"config.example.py has a value in {name} - remove it before committing"
+    assert "CONN_STRING" in values
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not on PATH")
