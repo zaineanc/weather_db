@@ -16,7 +16,7 @@ From the project folder:
 venv\Scripts\python.exe -m pytest
 ```
 
-A healthy result looks like `145 passed, 13 skipped, 3 xfailed`. The skipped tests are the opt-in ones below.
+A healthy result looks like `248 passed, 13 skipped, 3 xfailed`. The skipped tests are the opt-in ones below.
 
 ## What to run when
 
@@ -61,6 +61,7 @@ You can combine flags, e.g. `--network --db`. Add `-v` to see every test name.
 | `test_04_download.py` | Skip, retry and 404 rules, with Environment Canada faked | — |
 | `test_05_clean_observations.py` | Column renaming, empty-row removal, quality flag and date keys, on made-up files | — |
 | `test_pipeline_control.py` | `main.py`'s confirmation, one-window lock, running-pipeline detection and stop | Windows |
+| `test_schedule_setup.py` | The schedule tool: time and weekday parsing, office-hours warning, next-run dates, and the generated Task Scheduler definition. Declining or cancelling changes nothing. Never creates a real task | — |
 | `test_batch_files.py` | Runs the real `.bat` files in a throwaway copy with stub scripts | Windows (slow) |
 | `test_local_data.py` | Your `data\cleaned` CSVs agree with each other and fit the database columns. Readings are plausible and recent. Raw files look right. The last run succeeded | local data |
 | `test_eccc_source.py` | Mapped stations are still listed by Environment Canada. Their files keep the columns and encoding 05 expects | `--network` |
@@ -74,6 +75,7 @@ You can combine flags, e.g. `--network --db`. Add `-v` to see every test name.
   - Tables read: `dbo._PbC_WellHierarchy`, `bronze.weather_observations`, `weather.FACT_WEATHER_OBSERVATIONS`, `weather.DIM_STATION_ASSET_MAP`, `weather.VW_FACT_WEATHER_DAILY`.
   - Results are small: counts, or one row per station or mapped well.
 - **Run and stop tests are sandboxed.** They use a temporary folder, stub scripts and a test-only lock name, so they can't see, start or stop a real run.
+- **Schedule tests never touch Task Scheduler.** `schtasks` and the task lookup are replaced with fakes.
 
 ## Adding a test
 

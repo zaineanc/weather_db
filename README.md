@@ -89,7 +89,7 @@ Don't recreate these files by running scripts 01–03. They decide which well us
 venv\Scripts\python.exe -m pytest
 ```
 
-You should see something like `145 passed, 13 skipped, 3 xfailed`. The 3 `xfailed` are known bugs and are expected (see [tests/README.md](tests/README.md)).
+You should see something like `248 passed, 13 skipped, 3 xfailed`. The 3 `xfailed` are known bugs and are expected (see [tests/README.md](tests/README.md)).
 
 **6. Do a first run (on the office network)**
 
@@ -101,22 +101,40 @@ Choose **2** (Manual run) and type `yes`. It usually takes about a minute and en
 
 **7. Schedule the monthly run**
 
-Only **one** computer should run the schedule. If another computer already has the task, disable it there first.
+Only **one** computer should run the schedule. If another computer already has it, pause or remove it there first (same menu, options 2 and 4).
+
+```
+venv\Scripts\python.exe main.py
+```
+
+Choose **5** (Monthly schedule), then **1** (Set up or change the schedule). Press Enter at each question to accept the recommended answer:
+
+| Question | Recommended | Why |
+|---|---|---|
+| How often? | First weekday of each month | Always lands on a work day |
+| Which weekday? | Tuesday | First Mondays include long weekends (Heritage/Saskatchewan Day in August, Labour Day in September) |
+| What time? | 10:00 | Must be during office hours. The database only accepts the office network |
+| Run at your next login if missed? | Yes | Catches up if your computer was off or you were away |
+
+It shows a summary, including the date of the first run, and saves only after you type `yes`. The first run is never the same day you set it up. To check the schedule later, choose **5** again.
+
+- **Runs as you, only while you're logged in.** No password is stored, and `main.py` can see and stop the scheduled run.
+- **If a run is missed** (computer off, or you weren't logged in), it starts as soon as you next log in.
+- **If it starts away from the office**, 06 can't connect and nothing is written. Do a Manual run once you're back.
+
+<details>
+<summary>Prefer to set it up by hand in Task Scheduler?</summary>
 
 1. Open **Task Scheduler**, then **Create Task** (not "Create Basic Task"). Name it `weather_db monthly`.
-2. **Triggers**, then **New**: Monthly, all months, day `1`, start `2:00 AM`.
+2. **Triggers**, then **New**: Monthly. Tick "On", choose "First" and "Tuesday", select all months, start `10:00 AM`.
 3. **Actions**, then **New**: "Start a program".
    - Program: `cmd.exe`
    - Arguments: `/c "C:\full\path\to\weather_db\run_monthly.bat"`
-4. **Conditions**:
-   - Tick "Wake the computer to run this task".
-   - On a laptop, untick "Start the task only if the computer is on AC power".
+4. **Conditions**: on a laptop, untick "Start the task only if the computer is on AC power".
 5. **Settings**: tick "Run task as soon as possible after a scheduled start is missed".
-6. **General**:
-   - "Run only when user is logged on" lets `main.py` see and stop the scheduled run.
-   - "Run whether user is logged on or not" also runs when nobody is logged in, but `main.py` may not be able to see that run.
+6. **General**: keep "Run only when user is logged on".
 
-The computer has to be on and on the office network at 2:00 AM on the 1st. If a run is missed, use a Manual run.
+</details>
 
 ---
 
@@ -134,11 +152,12 @@ venv\Scripts\python.exe main.py
 | 2 Manual run | Same run, plus a pass/fail summary and "press any key" at the end |
 | 3 Stop | Stops a running pipeline, including one started by the schedule or by double-clicking a `.bat` |
 | 4 Status | Shows whether a pipeline is running, and the latest log |
+| 5 Monthly schedule | Shows the schedule (next run, last result). Lets you set it up, change it, pause it or remove it |
 
-- **It always asks first.** Every run and stop asks you to type `yes`, because the run writes to the production database.
+- **It always asks first.** Every run, stop and schedule change asks you to type `yes`, because the run writes to the production database.
 - **Ctrl+C asks before stopping.** During a run, Ctrl+C asks whether to stop it. Stopping is safe: the next run finishes the job.
 - **One window at a time.** Only one copy of `main.py` can be open, and it won't start a run while another is going.
-- **Shortcuts:** `--monthly`, `--manual`, `--stop` or `--status` skip the menu. They still ask you to confirm.
+- **Shortcuts:** `--monthly`, `--manual`, `--stop`, `--status` or `--schedule` skip the menu. They still ask you to confirm.
 
 Double-clicking `run_now.bat` also works. It does the same as option 2, without the safety checks.
 
@@ -240,7 +259,8 @@ Company database (wells)              Environment Canada (weather stations)
 
 | File | What it is |
 |---|---|
-| `main.py` | Opens the run/stop menu (the code is in `pipeline_control.py`) |
+| `main.py` | Opens the run/stop/schedule menu (the code is in `pipeline_control.py`) |
+| `schedule_setup.py` | Sets up, changes, pauses or removes the monthly scheduled task (option 5 in `main.py`) |
 | `run_monthly.bat` | Runs 04 → 05 → 06 and logs to `logs\`. This is what the schedule runs |
 | `run_now.bat` | Runs `run_monthly.bat` and keeps the window open. For double-clicking |
 | `config.example.py` | Template for `config.py` (database login, never committed) |
@@ -264,7 +284,8 @@ These have **already been run** on the production database. Don't run them again
 
 ```
 weather_db/
-├── main.py, pipeline_control.py   run/stop menu
+├── main.py, pipeline_control.py   run/stop/schedule menu
+├── schedule_setup.py              monthly schedule setup
 ├── run_monthly.bat, run_now.bat   the monthly run
 ├── config.py                      your database login (you create it; never committed)
 ├── requirements.txt
@@ -293,7 +314,9 @@ weather_db/
 | `Pipeline control ... is already open in another window` | `main.py` is open somewhere else | Use or close that window |
 | `A pipeline is already running` | A run (maybe the scheduled one) is in progress | Wait, or use Stop |
 | Run log shows download failures | Environment Canada was briefly unavailable | Run again later. Check `download_failures.log` |
-| The monthly run didn't happen | The computer was off, asleep or off the office network | Do a Manual run. Check the [schedule settings](#steps) |
+| The monthly run didn't happen | The computer was off or away from the office, or the schedule is paused or missing | Do a Manual run. Check `main.py` option 5: it shows the next run and the last result |
+| Option 5 shows more than one task | An older, hand-made task also runs the pipeline | Choose 1 to set up the schedule again. It replaces them with one |
+| `Could not create the scheduled task` | Task Scheduler refused the change (e.g. a task created by an administrator) | Remove the old task in Task Scheduler, then set up again |
 
 ---
 

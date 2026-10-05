@@ -6,6 +6,8 @@ pipeline_control.py - Start or stop the weather pipeline by hand.
                    "press any key" pause at the end
   3. Stop        - stop a pipeline that is already running, whoever started it
   4. Status      - show whether a pipeline is running
+  5. Schedule    - set up, change, pause or remove the monthly scheduled task
+                   (see schedule_setup.py)
 
 Both runs execute 04 -> 05 -> 06, and 06 WRITES to the production
 PowerbyChirality database. Every run and every stop asks you to type "yes".
@@ -22,7 +24,7 @@ Safeguards:
 
 Usage (from the project folder):
     venv\\Scripts\\python.exe pipeline_control.py             menu
-    venv\\Scripts\\python.exe pipeline_control.py --status    (or --monthly, --manual, --stop)
+    venv\\Scripts\\python.exe pipeline_control.py --status    (or --monthly, --manual, --stop, --schedule)
 
 Standard library only. Windows only.
 """
@@ -165,6 +167,41 @@ def confirm(question: str) -> bool:
     return answer.strip().lower() == "yes"
 
 
+def guarded(action) -> int:
+    """Run a menu action. Ctrl+C or an unexpected error (e.g. a Windows lookup
+    failing) returns to the menu with a message instead of crashing."""
+    try:
+        return action()
+    except KeyboardInterrupt:
+        print("\nCancelled.")
+        return 1
+    except Exception as exc:
+        print(f"\nSomething went wrong: {type(exc).__name__}: {exc}")
+        print("Try again, or check Status (option 4).")
+        return 1
+
+
+def normalize_choice(text: str, aliases: dict) -> str:
+    """'  1. ' -> '1', 'Status' -> '4' (via aliases)."""
+    choice = text.strip().lower().rstrip(".)")
+    return aliases.get(choice, choice)
+
+
+def _already_running() -> bool:
+    """True (with an explanation) if a pipeline is running or we can't tell."""
+    try:
+        running = find_pipeline_processes()
+    except Exception as exc:
+        print(f"Could not check whether a pipeline is already running ({exc}).")
+        print("Not starting, to be safe.")
+        return True
+    if running:
+        print("A pipeline is already running - not starting another one:")
+        _print_processes(running)
+        print("Wait for it to finish, or use Stop.")
+    return bool(running)
+
+
 # Actions
 
 def run_pipeline(kind: str) -> int:
@@ -173,11 +210,7 @@ def run_pipeline(kind: str) -> int:
         print(f"Not found: {bat}")
         return 1
 
-    running = find_pipeline_processes()
-    if running:
-        print("A pipeline is already running - not starting another one:")
-        _print_processes(running)
-        print("Wait for it to finish, or use Stop.")
+    if _already_running():
         return 1
 
     print(f"\n{label}: {bat.name}")
@@ -188,6 +221,8 @@ def run_pipeline(kind: str) -> int:
     print(f"  Log: {LOG_DIR}\\run_YYYYMMDD.log")
     if not confirm("Start the pipeline?"):
         print("Cancelled - nothing was run.")
+        return 1
+    if _already_running():   # the scheduled task may have started while you read the prompt
         return 1
 
     # New process group: Ctrl+C reaches only this script, which then asks
@@ -207,11 +242,19 @@ def run_pipeline(kind: str) -> int:
             pass
         except KeyboardInterrupt:
             print()
-            if _db_step_running(find_pipeline_processes()):
+            try:
+                db_step = _db_step_running(find_pipeline_processes())
+            except (Exception, KeyboardInterrupt):   # can't tell (or Ctrl+C again) - assume 06
+                db_step = True
+            if db_step:
                 print(DB_STOP_WARNING)
             if confirm("Stop the running pipeline?"):
                 _kill_tree(proc.pid)
-                proc.wait()
+                try:
+                    proc.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    print("The pipeline did not stop - use Stop (option 3) or check Status.")
+                    return 1
                 _note_in_log("STOPPED by pipeline_control.py")
                 print("Pipeline stopped.")
                 return 1
@@ -275,7 +318,17 @@ Weather pipeline control  ({project})
   2  Manual run    (run_now.bat - same run, waits for a key at the end)
   3  Stop a running pipeline
   4  Status
+  5  Monthly schedule (set up, change, pause or remove)
   Q  Quit"""
+
+
+def schedule_menu() -> int:
+    import schedule_setup
+    return schedule_setup.menu()
+
+
+MENU_ALIASES = {"monthly": "1", "manual": "2", "stop": "3", "status": "4", "schedule": "5",
+                "quit": "q", "exit": "q"}
 
 
 def menu() -> int:
@@ -284,20 +337,21 @@ def menu() -> int:
         "2": lambda: run_pipeline("manual"),
         "3": stop_pipeline,
         "4": show_status,
+        "5": schedule_menu,
     }
     while True:
         print(MENU.format(project=PROJECT_DIR))
         try:
-            choice = input("Choose: ").strip().lower()
+            choice = normalize_choice(input("Choose: "), MENU_ALIASES)
         except (EOFError, KeyboardInterrupt):
             print()
             return 0
-        if choice in ("q", "quit", "exit"):
+        if choice == "q":
             return 0
         if choice in actions:
-            actions[choice]()
+            guarded(actions[choice])
         elif choice:
-            print(f"Unknown choice: {choice!r}")
+            print(f"Unknown choice {choice[:20]!r} - type a number from 1 to 5, or Q to quit.")
 
 
 def main() -> int:
@@ -308,6 +362,7 @@ def main() -> int:
     group.add_argument("--manual",  action="store_true", help="run run_now.bat")
     group.add_argument("--stop",    action="store_true", help="stop a running pipeline")
     group.add_argument("--status",  action="store_true", help="show whether a pipeline is running")
+    group.add_argument("--schedule", action="store_true", help="set up or change the monthly schedule")
     args = parser.parse_args()
 
     if sys.platform != "win32":
@@ -321,13 +376,15 @@ def main() -> int:
         return 1
 
     if args.monthly:
-        return run_pipeline("monthly")
+        return guarded(lambda: run_pipeline("monthly"))
     if args.manual:
-        return run_pipeline("manual")
+        return guarded(lambda: run_pipeline("manual"))
     if args.stop:
-        return stop_pipeline()
+        return guarded(stop_pipeline)
     if args.status:
-        return show_status()
+        return guarded(show_status)
+    if args.schedule:
+        return guarded(schedule_menu)
     return menu()
 
 

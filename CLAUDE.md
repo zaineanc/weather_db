@@ -26,8 +26,9 @@ its inventory, so `bronze.*` is the only remaining copy.
      including the read-only files `sql/test_queries_*.sql` and
      `sql/verify_*.sql`, and `pytest --db` (`tests/test_db_readonly.py`).
    - **Write (Claude never runs these):** `scripts/06_load_to_ssms.py`,
-     `run_monthly.bat`, `run_now.bat`, `main.py`, `pipeline_control.py`, the
-     scheduled task, and every other file under `sql/`.
+     `run_monthly.bat`, `run_now.bat`, `main.py`, `pipeline_control.py`,
+     `schedule_setup.py` (except `--show` / `--dry-run`), the scheduled task,
+     and every other file under `sql/`.
    - Any code that imports `config` / `CONN_STRING`, or uses `pyodbc`,
      `sqlalchemy`, `sqlcmd`, `Invoke-Sqlcmd`, `az sql`, SQLTools or SSMS, is
      database access. Classify it as a read or a write before doing anything.
@@ -79,6 +80,12 @@ same care applies:
   disappears from the dashboard.
 - **Never run or trigger the Windows scheduled task.** It runs 06, which writes.
   Creating, changing or enabling it needs permission.
+  - `schedule_setup.py` (option 5 in `main.py`) creates, changes, pauses and
+    removes that task, so the same rule applies. The user runs it. Claude may
+    run only `schedule_setup.py --show` and `--dry-run`, which change nothing.
+  - Schedules must fall in office hours. The database only accepts the office
+    network, so a run at night can never connect. The default is the first
+    Tuesday of every month at 10:00, with catch-up at next login.
 
 ## What is safe without asking
 
@@ -150,8 +157,10 @@ you found. README.md "Setting up a new computer" is the user-facing version.
    - First run: tell the user to run `venv\Scripts\python.exe main.py` on the
      office network and choose Manual run. It writes to production, so never
      run it yourself.
-   - Scheduling: point the user to step 7 of README.md. Don't create or change
-     the scheduled task yourself.
+   - Scheduling: tell the user to run `venv\Scripts\python.exe main.py`,
+     choose 5 and then 1, and accept the defaults (README.md step 7). Don't
+     create or change the scheduled task yourself. You may run
+     `schedule_setup.py --show` afterwards to confirm it exists.
    - Remind them that only one computer should have the task enabled.
 
 Don't commit anything during setup unless the user asks.
@@ -177,8 +186,10 @@ Don't commit anything during setup unless the user asks.
   3.13, pandas 3.x; packages pinned in `requirements.txt`).
 - Bronze (`bronze.*`) is append-only; `weather.*` is the analytics layer that
   Power BI reads.
-- `main.py` opens the run/stop menu in `pipeline_control.py`, which wraps
-  `run_monthly.bat` / `run_now.bat`. The scheduled task calls
+- `main.py` opens the run/stop/schedule menu in `pipeline_control.py`, which
+  wraps `run_monthly.bat` / `run_now.bat`. Option 5 is `schedule_setup.py`,
+  which registers the task ("weather_db monthly") from generated Task
+  Scheduler XML. The task runs as the logged-in user and calls
   `run_monthly.bat` directly.
 - `tests/` is a pytest suite (see tests/README.md). Known bugs are kept as
   `xfail(strict=True)` tests: the mirrored LSD columns in 01, 03 caching

@@ -10,11 +10,12 @@
 :: before any script runs, because the scripts use relative data/ paths and
 :: Task Scheduler otherwise starts in C:\Windows\System32.
 ::
-:: Windows Task Scheduler setup:
-::   Trigger : Monthly, Day 1, 02:00 AM
-::   Action  : Start a program
-::               Program : cmd.exe
-::               Arguments: /c "<project folder>\run_monthly.bat"
+:: Windows Task Scheduler setup: run main.py and choose option 5 (or run
+:: schedule_setup.py). It creates the task for you - by default the first
+:: Tuesday of every month at 10:00, during office hours, because the database
+:: only accepts connections from the office network. The task's action is:
+::   Program  : cmd.exe
+::   Arguments: /c "<project folder>\run_monthly.bat"
 ::
 :: Exit code 0 = all three scripts succeeded, 1 = a script failed (see log).
 :: ============================================================================

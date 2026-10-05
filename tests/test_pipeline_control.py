@@ -165,6 +165,84 @@ def test_stop_kills_the_whole_tree(sandbox, monkeypatch, fake_pipeline):
     assert "STOPPED by pipeline_control.py" in (sandbox / "logs" / "run_20990101.log").read_text()
 
 
+# Edge cases and bad input
+
+@pytest.mark.parametrize("typed, expected", [("1", "1"), ("  2. ", "2"), ("3)", "3"), ("Status", "4"),
+                                             ("SCHEDULE", "5"), ("Quit", "q"), ("exit", "q"), ("", "")])
+def test_normalize_choice(typed, expected):
+    assert pc.normalize_choice(typed, pc.MENU_ALIASES) == expected
+
+
+def test_guarded_turns_errors_and_ctrl_c_into_messages(capsys):
+    def boom():
+        raise RuntimeError("simulated")
+    def interrupted():
+        raise KeyboardInterrupt
+    assert pc.guarded(boom) == 1
+    assert pc.guarded(interrupted) == 1
+    out = capsys.readouterr().out
+    assert "Something went wrong: RuntimeError: simulated" in out and "Cancelled." in out
+    assert pc.guarded(lambda: 7) == 7
+
+
+def test_menu_survives_bad_input_and_failing_actions(monkeypatch, capsys):
+    calls = []
+    answers = iter(["", "   ", "9", "abc" * 20, "1.", "status", "4)", "Q"])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    monkeypatch.setattr(pc, "run_pipeline", lambda kind: calls.append(kind) or 0)
+    def broken_status():
+        calls.append("status")
+        raise OSError("PowerShell unavailable")
+    monkeypatch.setattr(pc, "show_status", broken_status)
+    assert pc.menu() == 0
+    assert next(answers, None) is None, "menu exited early"
+    assert calls == ["monthly", "status", "status"]
+    out = capsys.readouterr().out
+    assert "Unknown choice '9'" in out
+    assert "Unknown choice 'abcabcabcabcabcabcab'" in out, "long input should be cut short"
+    assert out.count("Something went wrong") == 2
+
+
+def test_ctrl_c_inside_an_action_returns_to_the_menu(monkeypatch, capsys):
+    answers = iter(["3", "q"])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    def interrupted():
+        raise KeyboardInterrupt
+    monkeypatch.setattr(pc, "stop_pipeline", interrupted)
+    assert pc.menu() == 0
+    assert "Cancelled." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("error", [EOFError, KeyboardInterrupt])
+def test_menu_exits_cleanly_when_input_ends(monkeypatch, error):
+    def raise_(prompt):
+        raise error
+    monkeypatch.setattr("builtins.input", raise_)
+    assert pc.menu() == 0
+
+
+def test_run_is_refused_when_the_running_check_fails(sandbox, monkeypatch, capsys):
+    _stub_bat(sandbox / "run_monthly.bat")
+    def broken():
+        raise OSError("PowerShell unavailable")
+    monkeypatch.setattr(pc, "find_pipeline_processes", broken)
+    monkeypatch.setattr(pc, "confirm", lambda q: pytest.fail("should not ask"))
+    assert pc.run_pipeline("monthly") == 1
+    assert "Not starting, to be safe" in capsys.readouterr().out
+    assert not (sandbox / "ran.txt").exists()
+
+
+def test_run_rechecks_after_the_confirmation(sandbox, monkeypatch):
+    """The scheduled task may start while the user is reading the prompt."""
+    _stub_bat(sandbox / "run_monthly.bat")
+    scans = iter([[], [{"ProcessId": 1, "ParentProcessId": 0,
+                        "CommandLine": rf"{sandbox}\run_monthly.bat"}]])
+    monkeypatch.setattr(pc, "find_pipeline_processes", lambda: next(scans))
+    _answer(monkeypatch, True)
+    assert pc.run_pipeline("monthly") == 1
+    assert not (sandbox / "ran.txt").exists()
+
+
 def test_db_step_detection():
     assert pc._db_step_running([{"ProcessId": 1, "CommandLine": r"C:\p\scripts\06_load_to_ssms.py"}])
     assert not pc._db_step_running([{"ProcessId": 1, "CommandLine": r"C:\p\scripts\05_clean_observations.py"}])
