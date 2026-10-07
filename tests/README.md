@@ -16,7 +16,7 @@ From the project folder:
 venv\Scripts\python.exe -m pytest
 ```
 
-A healthy result looks like `261 passed, 13 skipped, 3 xfailed`. The skipped tests are the opt-in ones below.
+A healthy result looks like `265 passed, 13 skipped, 3 xfailed`. The skipped tests are the opt-in ones below.
 
 ## What to run when
 
@@ -54,7 +54,7 @@ You can combine flags, e.g. `--network --db`. Add `-v` to see every test name.
 | File | Checks | Needs |
 |---|---|---|
 | `test_safety.py` | Only 01, 06 and `test_db_readonly.py` can reach the database. The read-only SQL files stay SELECT-only. `config.py` stays out of git. `config.example.py` has no login in it | — |
-| `test_script_integrity.py` | Every file compiles. The `.bat` files run 04 → 05 → 06 and stop on failure. Script output columns exist in the bronze tables. Scripts agree on provinces, URLs and start year | — |
+| `test_script_integrity.py` | Every file compiles. The `.bat` files run 04 → 05 → 06 and stop on failure. Script output columns exist in the bronze tables. Scripts agree on provinces, URLs and start year. 06's post-load summary only uses SELECTs, counts real tables, and runs before the load and after the procedures | — |
 | `test_01_wells_dls.py` | UWI parsing and the conversion to lat/lon (the database query never runs) | — |
 | `test_02_clean_stations.py` | FULL/PARTIAL station tiers and exclusions, on made-up data | — |
 | `test_03_proximity.py` | Distances and nearest-station choice (the script itself never runs) | — |

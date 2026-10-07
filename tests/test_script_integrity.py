@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from _support import (CONTROL, ROOT, SCRIPT, SCRIPTS, SQL_DIR, TESTS, appended_dict_keys,
-                      bronze_schema, calls_to, load_definitions)
+                      assert_read_only, bronze_schema, calls_to, load_definitions)
 
 PY_FILES = sorted([*ROOT.glob("*.py"), *SCRIPTS.glob("*.py"), *CONTROL.glob("*.py"),
                    *TESTS.glob("*.py")])
@@ -162,6 +162,51 @@ def test_06_stored_procedures_are_defined_in_sql():
                       "usp_transform_observations"], "SP order changed - asset map must precede observations"
     for sp in called:
         assert re.search(rf"CREATE PROCEDURE weather\.{sp}\b", sp_sql), f"{sp} not in sql/03"
+
+
+# 06 post-load summary
+
+def _06_summary():
+    return load_definitions(SCRIPT["06"], "SUMMARY_TABLES", "COUNT_SQL", "CHECK_SQL", "table_changes")
+
+
+def test_06_summary_queries_are_read_only():
+    defs = _06_summary()
+    for table in defs["SUMMARY_TABLES"]:
+        assert_read_only(defs["COUNT_SQL"].format(table=table))
+    for sql in defs["CHECK_SQL"].values():
+        assert_read_only(sql)
+
+
+def test_06_summary_counts_tables_that_have_createdby():
+    ddl = "\n".join((SQL_DIR / f).read_text(encoding="utf-8")
+                    for f in ("01_create_bronze_tables.sql", "02_create_analytics_tables.sql"))
+    for table in _06_summary()["SUMMARY_TABLES"]:
+        body = re.search(rf"CREATE TABLE {re.escape(table)}\s*\((.*?)\n\);", ddl, re.S | re.I)
+        assert body, f"06 summarises {table}, which sql/01-02 don't create"
+        assert re.search(r"^\s*CreatedBy\b", body.group(1), re.M), f"{table} has no CreatedBy column"
+
+
+def test_06_summary_counts_added_and_deleted_rows():
+    table_changes = _06_summary()["table_changes"]
+    before = {"bronze.x": (100, 0), "weather.FACT": (500, 20)}   # 20 tagged by an earlier run today
+    after  = {"bronze.x": (130, 30), "weather.FACT": (510, 50)}  # +30 new, so 20 were deleted
+    assert table_changes(before, after) == {"bronze.x": (30, 0, 130), "weather.FACT": (30, 20, 510)}
+
+
+def test_06_counts_before_loading_and_summarises_after_the_procedures():
+    """Only top-level statements count - calls inside function bodies run whenever they're called."""
+    tree = ast.parse(SCRIPT["06"].read_text(encoding="utf-8"))
+    order = [
+        node.func.id
+        for stmt in tree.body if not isinstance(stmt, (ast.FunctionDef, ast.Import, ast.ImportFrom))
+        for node in ast.walk(stmt)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        and node.func.id in {"_snapshot", "_bronze_load", "_call_sp", "_post_load_summary"}
+    ]
+    assert order.index("_snapshot") < order.index("_bronze_load"), "06 must count rows before the bronze load"
+    last_sp = len(order) - 1 - order[::-1].index("_call_sp")
+    assert order.index("_post_load_summary") > last_sp, "06 must summarise after the last stored procedure"
 
 
 # Constants that have to agree across scripts
