@@ -81,6 +81,8 @@ From the computer that runs the pipeline now, copy these into the same places in
 - `data\cleaned\` (**required**)
 - `data\raw\observations\` (recommended; without it the first run downloads every year again from Environment Canada)
 
+The easiest way is to zip just the `data` folder on the old computer, then unzip it into the new project folder so the two `data` folders merge. See [Files git doesn't track](#files-git-doesnt-track) for what to copy and what to leave behind.
+
 Don't recreate these files by running scripts 01–03. They decide which well uses which station. A fresh match can come out differently, and the next load then permanently removes the old matches' history from the dashboard. See [When wells change](#when-wells-change-re-running-01-03).
 
 **5. Check the setup**
@@ -299,6 +301,23 @@ weather_db/
 ├── logs/                          run logs (not in git)
 └── venv/                          Python environment (not in git)
 ```
+
+### Files git doesn't track
+
+These are in `.gitignore`, so a fresh clone doesn't have them. When moving to another computer:
+
+| Path | Needed to run? | Copy it? | Notes |
+|---|---|---|---|
+| `data\cleaned\stations_to_download.csv` | Yes (04) | **Copy** | Which ECCC stations to download |
+| `data\cleaned\dim_weather_station.csv` | Yes (06) | **Copy** | Station details |
+| `data\cleaned\station_asset_map.csv` | Yes (06) | **Copy** | Well-to-station matches. Never regenerate it with 01–03 |
+| `data\cleaned\well_locations.csv` | Tests only | **Copy** | Wells from the database (output of 01) |
+| `data\cleaned\fact_weather_observations.csv` | Yes (06) | Optional | 05 rebuilds it on every run |
+| `data\raw\observations\` | Yes (05) | Recommended | 04 re-downloads it if missing, which is slower |
+| `config.py` | Yes (06) | **Never** | Holds the password. Create it from `config.example.py` and type the login in yourself |
+| `venv\` | Yes | No | Doesn't work when copied. Rebuild it (setup step 2) |
+| `logs\` | No | Optional | Run history. `main.py` status shows the latest log |
+| `__pycache__\`, `.pytest_cache\` | No | No | Python makes these again by itself |
 
 ---
 
